@@ -289,6 +289,10 @@ test("Markdown emphasis renders and TOC state stays plain and linked", async ({
   await expect
     .poll(() => page.evaluate(() => decodeURIComponent(location.hash.slice(1))))
     .toBe(headingId);
+  await expect.poll(() => heading.evaluate((node) => {
+    const header = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header")) || 0;
+    return Math.abs(node.getBoundingClientRect().top - ((header + 24) * 2));
+  })).toBeLessThan(3);
   await expect.poll(() => tocLink.getAttribute("aria-current")).toBe("location");
 
   for (const selector of [

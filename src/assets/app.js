@@ -188,12 +188,29 @@ function initArticle(content) {
     $$("a", nav).forEach((link) => link.removeAttribute("aria-current"));
     $$("a", nav).find((link) => decodeURIComponent(link.hash) === `#${heading.id}`)?.setAttribute("aria-current", "location");
   });
-  if (headings.length && navs.length && "IntersectionObserver" in window) {
-    const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      setCurrentHeading(entry.target);
-    }), { rootMargin: "-8% 0px -68% 0px" });
-    headings.forEach((heading) => observer.observe(heading));
+  if (headings.length && navs.length) {
+    let tocFrame = 0;
+    const updateCurrentHeading = () => {
+      const header = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header")) || 0;
+      // The document scroll padding and heading scroll margin are both applied at hash targets.
+      const threshold = (header + 24) * 2 + 4;
+      let current = headings[0];
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top > threshold) break;
+        current = heading;
+      }
+      setCurrentHeading(current);
+    };
+    const scheduleCurrentHeading = () => {
+      if (tocFrame) return;
+      tocFrame = requestAnimationFrame(() => {
+        tocFrame = 0;
+        updateCurrentHeading();
+      });
+    };
+    addEventListener("scroll", scheduleCurrentHeading, { passive: true });
+    addEventListener("resize", scheduleCurrentHeading);
+    updateCurrentHeading();
   }
   const progress = $(".reading-progress");
   const updateProgress = () => {
