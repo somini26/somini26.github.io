@@ -72,6 +72,21 @@ export default function (config) {
   const fence = md.renderer.rules.fence;
   md.renderer.rules.fence = (...args) =>
     fence(...args).replace("<code", '<code tabindex="0"');
+  const inlineText = (value) => {
+    const flatten = (token) => {
+      if (token.type === "text" || token.type === "code_inline")
+        return token.content;
+      if (token.type === "softbreak" || token.type === "hardbreak") return " ";
+      if (token.type === "image") return token.content || "";
+      return token.children?.map(flatten).join("") || "";
+    };
+    return md
+      .parseInline(String(value || ""), {})
+      .map(flatten)
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim();
+  };
   config.setLibrary("md", md);
   config.addCollection("posts", (api) =>
     api
@@ -82,6 +97,7 @@ export default function (config) {
   config.addFilter("dateISO", (d) => new Date(d).toISOString().slice(0, 10));
   config.addFilter("dateRSS", (d) => new Date(d).toUTCString());
   config.addFilter("plain", strip);
+  config.addFilter("displayText", inlineText);
   config.addFilter("absoluteUrl", (value) => {
     const url = String(value || "");
     if (/^https:\/\//i.test(url)) return url;
@@ -139,8 +155,8 @@ export default function (config) {
   );
   config.addFilter("searchData", (posts) =>
     posts.map((p) => ({
-      title: p.data.title,
-      description: p.data.description || "",
+      title: inlineText(p.data.title),
+      description: inlineText(p.data.description),
       recordOrder: Number(p.data.recordOrder),
       url: p.url,
       date: new Date(p.date).toISOString().slice(0, 10),

@@ -75,13 +75,17 @@ function initLaunchIntro() {
     replayRequested = false;
   };
   const close = (travel = false) => {
-    if (!open || closing) return;
+    if (!open) return;
+    if (closing) {
+      if (!travel) finish(false);
+      return;
+    }
     closing = true;
     clearTimeout(timer);
     try { sessionStorage.setItem(key, "1"); } catch {}
     if (travel && !reducedMotion.matches) {
       intro.classList.add("is-entering");
-      setTimeout(() => finish(true), 220);
+      timer = setTimeout(() => finish(true), 220);
     } else finish(false);
   };
   const show = (replay = false) => {
@@ -107,7 +111,11 @@ function initLaunchIntro() {
   replays.forEach((button) => button.addEventListener("click", () => show(true)));
   intro.addEventListener("pointerdown", (event) => { if (!event.target.closest("button, a")) close(true); });
   document.addEventListener("keydown", (event) => {
-    if (!open || !["Enter", "Escape"].includes(event.key)) return;
+    if (!open) {
+      if (event.key === "Escape") document.body.classList.remove("atlas-intro-arrived");
+      return;
+    }
+    if (!["Enter", "Escape"].includes(event.key)) return;
     event.preventDefault();
     close(event.key === "Enter");
   });
@@ -174,13 +182,17 @@ function initArticle(content) {
   const tocDetails = $(".toc-panel");
   if (tocDetails && matchMedia("(max-width: 800px)").matches) tocDetails.removeAttribute("open");
   navs.forEach((nav) => headings.forEach((heading) => {
-    const link = document.createElement("a"); link.href = `#${heading.id}`; link.textContent = heading.textContent; link.dataset.level = heading.tagName.slice(1); nav.append(link);
+    const link = document.createElement("a"); link.href = `#${heading.id}`; link.textContent = heading.textContent; link.dataset.level = heading.tagName.slice(1); link.addEventListener("click", () => setCurrentHeading(heading)); nav.append(link);
   }));
+  const setCurrentHeading = (heading) => navs.forEach((nav) => {
+    $$("a", nav).forEach((link) => link.removeAttribute("aria-current"));
+    $$("a", nav).find((link) => decodeURIComponent(link.hash) === `#${heading.id}`)?.setAttribute("aria-current", "location");
+  });
   if (headings.length && navs.length && "IntersectionObserver" in window) {
     const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
       if (!entry.isIntersecting) return;
-      navs.forEach((nav) => { $$("a", nav).forEach((link) => link.removeAttribute("aria-current")); $$("a", nav).find((link) => decodeURIComponent(link.hash) === `#${entry.target.id}`)?.setAttribute("aria-current", "location"); });
-    }), { rootMargin: "-14% 0px -68% 0px" });
+      setCurrentHeading(entry.target);
+    }), { rootMargin: "-8% 0px -68% 0px" });
     headings.forEach((heading) => observer.observe(heading));
   }
   const progress = $(".reading-progress");

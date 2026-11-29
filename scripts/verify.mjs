@@ -12,6 +12,31 @@ function walk(dir) {
       e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)],
     );
 }
+const markdownLeakPatterns = [
+  ["굵은 강조(**)", /\*\*[^*\n]+\*\*/u],
+  ["기울임 강조(*)", /(?<!\*)\*[^*\n]+\*(?!\*)/u],
+  ["굵은 강조(__)", /__[^_\n]+__/u],
+  ["인라인 코드", /\x60[^\x60\n]+\x60/u],
+  ["링크", /!?\[[^\]\n]+\]\([^\)\n]+\)/u],
+  ["이스케이프 문자", /\\[*_\x60\[\]]/u],
+];
+function markdownLeak(text) {
+  for (const [label, pattern] of markdownLeakPatterns) {
+    const match = String(text || "").match(pattern);
+    if (match) return { label, value: match[0] };
+  }
+  return undefined;
+}
+function assertNoVisibleMarkdownLeak(node, context) {
+  const clone = node.cloneNode(true);
+  for (const code of clone.querySelectorAll("pre, code, script, style"))
+    code.remove();
+  const leak = markdownLeak(clone.textContent);
+  assert(
+    !leak,
+    `${context}: 원시 Markdown ${leak?.label} 문법 노출 (${leak?.value})`,
+  );
+}
 const files = walk(root),
   html = files.filter((f) => f.endsWith(".html"));
 assert(
@@ -57,7 +82,9 @@ for (const file of html) {
     ),
     `${file}: manifest`,
   );
-  assert(document.querySelector("main"), `${file}: main`);
+  const main = document.querySelector("main");
+  assert(main, `${file}: main`);
+  assertNoVisibleMarkdownLeak(main, file);
   if (path.relative(root, file).startsWith(`posts${path.sep}`)) {
     assert.equal(
       document.querySelectorAll("h1").length,
@@ -145,6 +172,13 @@ assert.deepEqual(
 );
 
 for (const post of posts) {
+  for (const field of ["title", "description"]) {
+    const leak = markdownLeak(post[field]);
+    assert(
+      !leak,
+      `${post.url}: search.${field} 원시 Markdown ${leak?.label} 문법 노출 (${leak?.value})`,
+    );
+  }
   assert(fs.existsSync(path.join(root, post.url, "index.html")));
   const text = fs.readFileSync(path.join(root, post.url, "index.html"), "utf8");
   assert(

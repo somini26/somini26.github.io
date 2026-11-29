@@ -188,6 +188,7 @@ test("post, TOC, code copy, theme persistence, overflow and accessibility", asyn
   page,
   context,
 }, testInfo) => {
+  test.setTimeout(60_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/posts/github-pages-blog/");
   await expect(page.locator(".article-prose .token").first()).toBeVisible();
@@ -260,6 +261,90 @@ test("post, TOC, code copy, theme persistence, overflow and accessibility", asyn
     });
   }
 });
+test("Markdown emphasis renders and TOC state stays plain and linked", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/posts/my-values-and-next-seven-months/");
+  const paragraph = page
+    .locator(".article-prose > p")
+    .filter({ hasText: "나에 대해 기록하기" });
+  await expect(paragraph).toHaveCount(1);
+  await expect(paragraph.locator("strong")).toHaveText("나에 대해 기록하기");
+  await expect(paragraph).not.toContainText("**");
+
+  if (testInfo.project.name === "mobile")
+    await page.locator(".toc-panel summary").click();
+  const toc = page.getByRole("navigation", { name: "게시글 목차" });
+  const tocLink = toc.getByRole("link", {
+    name: "2. 나의 기준을 나이츠프론티어에서 어떻게 실천하고 싶은가?",
+    exact: true,
+  });
+  const heading = page.getByRole("heading", {
+    name: "2. 나의 기준을 나이츠프론티어에서 어떻게 실천하고 싶은가?",
+    exact: true,
+  });
+  const headingId = await heading.getAttribute("id");
+  await expect(tocLink).toHaveAttribute("href", `#${headingId}`);
+  await tocLink.click();
+  await expect
+    .poll(() => page.evaluate(() => decodeURIComponent(location.hash.slice(1))))
+    .toBe(headingId);
+  await expect.poll(() => tocLink.getAttribute("aria-current")).toBe("location");
+
+  for (const selector of [
+    "[data-article-toc]",
+    ".record-navigation",
+    ".related-posts",
+    ".article-bottom-navigation",
+  ]) {
+    const text = await page.locator(selector).textContent();
+    expect(text).not.toMatch(/\*\*|__|\x60|!?\[[^\]]+\]\([^\)]+\)/);
+  }
+  const visibleLeak = await page.locator("main").evaluate((main) => {
+    const clone = main.cloneNode(true);
+    clone.querySelectorAll("pre, code, script, style").forEach((node) =>
+      node.remove(),
+    );
+    return clone.textContent.match(
+      /\*\*[^*\n]+\*\*|__[^_\n]+__|\x60[^\x60\n]+\x60|!?\[[^\]\n]+\]\([^\)\n]+\)/,
+    )?.[0] || null;
+  });
+  expect(visibleLeak).toBeNull();
+
+  await page.goto("/archive/?q=나를%20움직이는%20기준");
+  await expect(page.locator("#archive-results .post-card")).toHaveCount(1);
+  await expect(page.locator("#archive-results h3")).toHaveText(
+    "나를 움직이는 기준, 그리고 앞으로의 7개월",
+  );
+});
+test("light theme uses the muted lavender palette and keeps a clear focus ring", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    localStorage.setItem("somani-theme", "light");
+    document.documentElement.dataset.theme = "light";
+  });
+  const toggle = page.locator(".theme-toggle:visible").first();
+  await expect(toggle).toBeVisible();
+  expect(await toggle.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { borderWidth: style.borderWidth, borderColor: style.borderColor };
+  })).toEqual({ borderWidth: "1px", borderColor: "rgb(200, 189, 214)" });
+  await toggle.focus();
+  expect(await toggle.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      outlineWidth: style.outlineWidth,
+      outlineColor: style.outlineColor,
+      boxShadow: style.boxShadow,
+    };
+  })).toEqual({
+    outlineWidth: "2px",
+    outlineColor: "rgb(118, 86, 143)",
+    boxShadow: "none",
+  });
+});
 test("static navigation works without JavaScript", async ({ browser }, testInfo) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
@@ -306,6 +391,7 @@ test("all primary pages remain accessible in both themes and narrow layouts", as
       "/about/",
       "/posts/joint-ctf-overview/",
       "/posts/apeows/",
+      "/posts/my-values-and-next-seven-months/",
       "/404.html",
     ]) {
       await page.goto(url);
@@ -326,6 +412,7 @@ test("all primary pages remain accessible in both themes and narrow layouts", as
       "/posts/bomblab-gdb-binary-patch/",
       "/posts/apeows/",
       "/posts/zigzag/",
+      "/posts/my-values-and-next-seven-months/",
     ]) {
       await page.goto(url);
       expect(

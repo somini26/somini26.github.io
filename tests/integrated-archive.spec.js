@@ -223,9 +223,17 @@ test("approved dark, light and responsive compositions stay stable", async ({ pa
     ["home-light-390x844", 390, 844, "light", "/"],
     ["home-dark-360x800", 360, 800, "dark", "/"],
     ["categories-dark-768x900", 768, 900, "dark", "/categories/"],
+    ["categories-light-1440x1000", 1440, 1000, "light", "/categories/"],
+    ["categories-light-390x844", 390, 844, "light", "/categories/"],
     ["archive-dark-1280x900", 1280, 900, "dark", "/archive/"],
+    ["archive-light-1440x1000", 1440, 1000, "light", "/archive/"],
+    ["archive-light-390x844", 390, 844, "light", "/archive/"],
     ["post-dark-1440x1000", 1440, 1000, "dark", "/posts/bomblab-gdb-binary-patch/"],
+    ["post-light-1440x1000", 1440, 1000, "light", "/posts/bomblab-gdb-binary-patch/"],
+    ["post-light-390x844", 390, 844, "light", "/posts/bomblab-gdb-binary-patch/"],
+    ["about-light-1440x1000", 1440, 1000, "light", "/about/"],
     ["about-dark-390x844", 390, 844, "dark", "/about/"],
+    ["about-light-390x844", 390, 844, "light", "/about/"],
   ];
   for (const [name, width, height, theme, url] of captures) {
     await page.setViewportSize({ width, height });
@@ -249,7 +257,17 @@ test("approved dark, light and responsive compositions stay stable", async ({ pa
       await expect(page.locator(".atlas-mobile-routes")).toBeVisible();
     }
     if (theme === "light") {
-      expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim())).toBe("#fff");
+      expect(await page.evaluate(() => {
+        const style = getComputedStyle(document.documentElement);
+        return Object.fromEntries(["--bg", "--surface", "--text", "--muted", "--accent", "--line"].map((name) => [name, style.getPropertyValue(name).trim()]));
+      })).toEqual({
+        "--bg": "#e8e1ef",
+        "--surface": "#f0eaf5",
+        "--text": "#342c40",
+        "--muted": "#6c617a",
+        "--accent": "#76568f",
+        "--line": "#c8bdd6",
+      });
     }
     await page.screenshot({
       path: path.join(reviewDirectory, `${name}.png`),

@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  {% set metaTitle = title or site.name %}
-  {% set metaDescription = description or site.description %}
+  {% set rawMetaTitle = title or site.name %}
+  {% set rawMetaDescription = description or site.description %}
+  {% set metaTitle = rawMetaTitle | displayText %}
+  {% set metaDescription = rawMetaDescription | displayText %}
   {% set metaImage = socialImage or ogImage or site.socialImage %}
-  <title>{% if title %}{{ title }} · {% endif %}{{ site.name }}</title>
+  <title>{% if title %}{{ title | displayText }} · {% endif %}{{ site.name }}</title>
   <meta name="description" content="{{ metaDescription }}">
   <meta name="author" content="{{ site.author }}">
   {% if noindex %}<meta name="robots" content="noindex">{% endif %}
@@ -31,7 +33,7 @@
   <meta name="twitter:image" content="{{ metaImage | absoluteUrl }}">
   <meta name="twitter:image:alt" content="보라색 궤도와 유리 크리스털로 구성된 somani's archive Orbital Atlas">
   <meta name="theme-color" content="#170921" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f6efff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#e8e1ef" media="(prefers-color-scheme: light)">
   <link rel="icon" href="/assets/icons/atlas-planet-ring-v20261125.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon-atlas-v20261125.ico" sizes="any">
   <link rel="icon" href="/assets/icons/atlas-planet-ring-32-v20261125.png" type="image/png" sizes="32x32">
