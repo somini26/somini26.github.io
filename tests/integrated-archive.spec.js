@@ -24,11 +24,12 @@ async function expectAccessible(page) {
   expect(results.violations).toEqual([]);
 }
 
-test("short orbital entry is optional, session-scoped and absent from direct posts", async ({ page }) => {
+test("orbital entry is optional, session-scoped and absent from direct posts", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/?intro=1");
   const intro = page.locator("[data-launch-intro]");
   await expect(intro).toHaveClass(/is-visible/);
+  await expect(intro).toHaveClass(/is-playing/);
   await expect(page.getByRole("button", { name: /ENTER ATLAS/ })).toBeVisible();
   await expect(page.locator(".launch-ship-image")).toHaveAttribute("src", /atlas-ship/);
   await expect(page.locator(".launch-crystal")).toHaveAttribute("src", /atlas-crystal/);
@@ -39,6 +40,8 @@ test("short orbital entry is optional, session-scoped and absent from direct pos
   ]);
   expect(animations.every((name) => name && name !== "none")).toBeTruthy();
   expect(new Set(animations).size).toBe(3);
+  await expect(intro).toHaveAttribute("data-intro-flight-ms", "2800");
+  await expect(intro).toHaveAttribute("data-intro-exit-ms", "400");
   await page.screenshot({
     path: path.join(reviewDirectory, "launch-1440x900.png"),
     animations: "allow",
@@ -63,6 +66,43 @@ test("short orbital entry is optional, session-scoped and absent from direct pos
   await expect(page.locator("[data-launch-intro]")).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveClass(/atlas-intro-arrived/);
   await expect(page.locator(".article-prose")).toBeVisible();
+});
+
+test("orbital entry completes in about 3.2 seconds from flight start", async ({ page }) => {
+  await page.addInitScript((key) => sessionStorage.removeItem(key), introKey);
+  await page.goto("/");
+  const intro = page.locator("[data-launch-intro]");
+  await expect(intro).toHaveClass(/is-playing/);
+  await expect(intro).not.toHaveClass(/is-visible/, { timeout: 4500 });
+  const elapsed = Number(await intro.getAttribute("data-intro-elapsed-ms"));
+  expect(elapsed).toBeGreaterThanOrEqual(3100);
+  expect(elapsed).toBeLessThan(3500);
+  await expect(page.locator("body")).not.toHaveClass(/intro-open/);
+  await expect(intro).toHaveAttribute("aria-hidden", "true");
+});
+
+test("delayed or failed intro images never cut off or block the home", async ({ page }) => {
+  await page.route("**/atlas-ship-v20261125.webp", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+  await page.goto("/?intro=1", { waitUntil: "domcontentloaded" });
+  const intro = page.locator("[data-launch-intro]");
+  await expect(intro).toHaveClass(/is-visible/);
+  await expect(intro).not.toHaveClass(/is-playing/);
+  await expect(intro).toHaveClass(/is-playing/, { timeout: 2500 });
+  await page.getByRole("button", { name: /Skip/ }).click();
+  await expect(intro).not.toHaveClass(/is-visible/);
+  await expect(page.locator("body")).not.toHaveClass(/intro-open|atlas-intro-arrived/);
+
+  await page.unroute("**/atlas-ship-v20261125.webp");
+  await page.route("**/atlas-crystal-v20261125.webp", (route) => route.abort());
+  await page.goto("/?intro=1", { waitUntil: "domcontentloaded" });
+  await expect(intro).toHaveClass(/is-playing/, { timeout: 2500 });
+  await page.keyboard.press("Escape");
+  await expect(intro).not.toHaveClass(/is-visible/);
+  await expect(page.locator("body")).not.toHaveClass(/intro-open|atlas-intro-arrived/);
+  await expect(page.locator(".atlas-greeting")).toBeVisible();
 });
 
 test("ordinary navigation is immediate and content is never reveal-gated", async ({ page }) => {

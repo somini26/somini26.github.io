@@ -56,21 +56,51 @@ function initLaunchIntro() {
   const skip = $("[data-launch-skip]", intro);
   const replays = $$("[data-intro-replay]");
   const key = "somani-intro-seen-orbital-atlas-v20261125";
+  const readDuration = (name, fallback) => {
+    const value = Number(intro.dataset[name]);
+    return Number.isFinite(value) && value >= 0 ? value : fallback;
+  };
+  const flightMs = readDuration("introFlightMs", 2800);
+  const exitMs = readDuration("introExitMs", 400);
+  const assetWaitMs = readDuration("introAssetWaitMs", 1500);
+  intro.style.setProperty("--intro-flight-duration", `${flightMs}ms`);
+  intro.style.setProperty("--intro-exit-duration", `${exitMs}ms`);
+  intro.style.setProperty("--intro-pulse-delay", `${Math.max(0, flightMs - 600)}ms`);
+  intro.style.setProperty("--intro-pulse-duration", `${Math.min(800, exitMs + 400)}ms`);
+  document.body.style.setProperty("--intro-arrival-duration", `${exitMs}ms`);
   let open = false;
   let closing = false;
   let replayRequested = false;
-  let timer = 0;
+  let autoTimer = 0;
+  let exitTimer = 0;
+  let assetTimer = 0;
+  let playback = 0;
+  let flightStartedAt = 0;
+  const clearTimers = () => {
+    clearTimeout(autoTimer);
+    clearTimeout(exitTimer);
+    clearTimeout(assetTimer);
+    autoTimer = 0;
+    exitTimer = 0;
+    assetTimer = 0;
+  };
   const focusReplay = () => replays.find((item) => item.offsetParent !== null)?.focus({ preventScroll: true });
-  const finish = (animateArrival = false) => {
+  const finish = (arrived = false) => {
     const restoreFocus = open && replayRequested;
+    if (arrived && flightStartedAt) {
+      intro.dataset.introElapsedMs = String(Math.round(performance.now() - flightStartedAt));
+    } else {
+      delete intro.dataset.introElapsedMs;
+    }
+    flightStartedAt = 0;
+    playback += 1;
     open = false;
     closing = false;
-    clearTimeout(timer);
-    intro.classList.remove("is-visible", "is-entering");
+    clearTimers();
+    intro.classList.remove("is-visible", "is-playing", "is-entering");
     intro.setAttribute("aria-hidden", "true");
     document.body.classList.remove("intro-open");
-    document.body.classList.remove("atlas-intro-arrived");
-    if (animateArrival && !reducedMotion.matches) requestAnimationFrame(() => document.body.classList.add("atlas-intro-arrived"));
+    if (!arrived) document.body.classList.remove("atlas-intro-arrived");
     if (restoreFocus) focusReplay();
     replayRequested = false;
   };
@@ -81,30 +111,51 @@ function initLaunchIntro() {
       return;
     }
     closing = true;
-    clearTimeout(timer);
+    playback += 1;
+    clearTimers();
     try { sessionStorage.setItem(key, "1"); } catch {}
     if (travel && !reducedMotion.matches) {
       intro.classList.add("is-entering");
-      timer = setTimeout(() => finish(true), 220);
+      document.body.classList.add("atlas-intro-arrived");
+      exitTimer = setTimeout(() => finish(true), exitMs);
     } else finish(false);
   };
-  const show = (replay = false) => {
+  const waitForCriticalAssets = () => {
+    const pending = $$('[data-intro-critical]', intro).filter((image) => !image.complete);
+    if (!pending.length) return Promise.resolve();
+    const settled = Promise.all(pending.map((image) => new Promise((resolve) => {
+      image.addEventListener("load", resolve, { once: true });
+      image.addEventListener("error", resolve, { once: true });
+    })));
+    const timeout = new Promise((resolve) => { assetTimer = setTimeout(resolve, assetWaitMs); });
+    return Promise.race([settled, timeout]);
+  };
+  const show = async (replay = false) => {
+    delete intro.dataset.introElapsedMs;
     if (reducedMotion.matches) {
       try { sessionStorage.setItem(key, "1"); } catch {}
       finish(false);
       return;
     }
+    const currentPlayback = playback + 1;
+    playback = currentPlayback;
+    clearTimers();
     document.body.classList.remove("atlas-intro-arrived");
     replayRequested = replay;
     open = true;
     closing = false;
-    intro.classList.remove("is-entering");
+    intro.classList.remove("is-playing", "is-entering");
     intro.classList.add("is-visible");
     intro.setAttribute("aria-hidden", "false");
     document.body.classList.add("intro-open");
     requestAnimationFrame(() => enter?.focus({ preventScroll: true }));
-    clearTimeout(timer);
-    timer = setTimeout(() => close(true), 1150);
+    await waitForCriticalAssets();
+    if (!open || closing || currentPlayback !== playback) return;
+    clearTimeout(assetTimer);
+    assetTimer = 0;
+    intro.classList.add("is-playing");
+    flightStartedAt = performance.now();
+    autoTimer = setTimeout(() => close(true), flightMs);
   };
   enter?.addEventListener("click", () => close(true));
   skip?.addEventListener("click", () => close(false));
@@ -225,11 +276,44 @@ function initArticle(content) {
 const archive = $("[data-archive]");
 if (archive) initArchive(archive);
 async function initArchive(root) {
-  const search = $("#search", root); const tags = $("#tag-filter", root); const categories = $("#category-filter", root); const results = $("#archive-results", root); const count = $("#result-count", root); const reset = $(".reset-button", root); const sortToggle = $("#sort-toggle", root); const form = $(".search-form", root); const fixedCategory = root.dataset.category || "";
-  let sort = "latest"; let posts = []; let searchTimer = 0;
-  try { const response = await fetch("/search.json"); if (!response.ok) throw new Error(); posts = await response.json(); }
-  catch { form?.classList.add("search-unavailable"); [search, tags, categories, sortToggle].forEach((control) => { if (control) control.disabled = true; }); search.placeholder = "검색 인덱스를 불러오지 못했습니다"; return; }
-  [...new Set(posts.flatMap((post) => post.tags))].sort((a, b) => a.localeCompare(b, "ko")).forEach((name) => { const option = document.createElement("option"); option.value = name; option.textContent = `#${name}`; tags.append(option); });
+  const search = $("#search", root);
+  const tags = $("#tag-filter", root);
+  const categories = $("#category-filter", root);
+  const results = $("#archive-results", root);
+  const count = $("#result-count", root);
+  const listTitle = $("#archive-list-title", root);
+  const reset = $(".reset-button", root);
+  const sortToggle = $("#sort-toggle", root);
+  const form = $(".search-form", root);
+  const categoryLinks = $$("[data-category-nav]");
+  const fixedCategory = root.dataset.category || "";
+  const categorySlugs = new Map(
+    $$("option[data-slug]", categories).map((option) => [option.value, option.dataset.slug]),
+  );
+  let sort = "latest";
+  let posts = [];
+  let searchTimer = 0;
+  let displayedCategory = null;
+  try {
+    const response = await fetch("/search.json");
+    if (!response.ok) throw new Error();
+    posts = await response.json();
+  } catch {
+    form?.classList.add("search-unavailable");
+    [search, tags, categories, sortToggle].forEach((control) => {
+      if (control) control.disabled = true;
+    });
+    search.placeholder = "검색 인덱스를 불러오지 못했습니다";
+    return;
+  }
+  [...new Set(posts.flatMap((post) => post.tags))]
+    .sort((a, b) => a.localeCompare(b, "ko"))
+    .forEach((name) => {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = `#${name}`;
+      tags.append(option);
+    });
   const compareAscending = (a, b) => {
     const aDate = Number.isFinite(new Date(a.date).getTime()) ? new Date(a.date).getTime() : 0;
     const bDate = Number.isFinite(new Date(b.date).getTime()) ? new Date(b.date).getTime() : 0;
@@ -237,34 +321,151 @@ async function initArchive(root) {
     const bOrder = Number.isFinite(Number(b.recordOrder)) ? Number(b.recordOrder) : Number.MAX_SAFE_INTEGER;
     return aDate - bDate || aOrder - bOrder || String(a.url).localeCompare(String(b.url));
   };
-  function updateSort() { const latest = sort === "latest"; sortToggle.textContent = latest ? "최신순 ↓" : "오래된순 ↑"; sortToggle.setAttribute("aria-label", latest ? "현재 최신순, 오래된순으로 전환" : "현재 오래된순, 최신순으로 전환"); }
-  function readURL() {
-    const params = new URLSearchParams(location.search); search.value = params.get("q") || ""; const selectedTag = params.get("tag") || "";
-    if (selectedTag && !$$('option', tags).some((option) => option.value === selectedTag)) { const option = document.createElement("option"); option.value = selectedTag; option.textContent = `#${selectedTag}`; tags.append(option); }
-    tags.value = selectedTag; categories.value = fixedCategory || params.get("category") || ""; sort = params.get("sort") === "oldest" ? "oldest" : "latest"; updateSort();
+  const sequenceLabel = (value) => String(value).padStart(2, "0");
+  function updateSort() {
+    const latest = sort === "latest";
+    sortToggle.textContent = latest ? "최신순 ↓" : "오래된순 ↑";
+    sortToggle.setAttribute(
+      "aria-label",
+      latest ? "현재 최신순, 오래된순으로 전환" : "현재 오래된순, 최신순으로 전환",
+    );
   }
-  function syncURL(push) { const url = new URL(location.href); const q = search.value.trim(); q ? url.searchParams.set("q", q) : url.searchParams.delete("q"); tags.value ? url.searchParams.set("tag", tags.value) : url.searchParams.delete("tag"); if (!fixedCategory && categories.value) url.searchParams.set("category", categories.value); else url.searchParams.delete("category"); sort === "oldest" ? url.searchParams.set("sort", "oldest") : url.searchParams.delete("sort"); history[push ? "pushState" : "replaceState"](null, "", url); }
+  function updateCategoryUI(category) {
+    const categoryChanged = category !== displayedCategory;
+    categories.value = category;
+    listTitle.textContent = category ? `${category} 기록` : "전체 기록";
+    let activeLink;
+    categoryLinks.forEach((link) => {
+      if ((link.dataset.categoryName || "") === category) {
+        link.setAttribute("aria-current", "page");
+        activeLink = link;
+      }
+      else link.removeAttribute("aria-current");
+    });
+    if (categoryChanged && activeLink?.closest(".category-shortcuts")) {
+      requestAnimationFrame(() => activeLink.scrollIntoView({ block: "nearest", inline: "center" }));
+    }
+    displayedCategory = category;
+  }
+  function readURL() {
+    const params = new URLSearchParams(location.search);
+    search.value = params.get("q") || "";
+    const selectedTag = params.get("tag") || "";
+    if (selectedTag && !$$('option', tags).some((option) => option.value === selectedTag)) {
+      const option = document.createElement("option");
+      option.value = selectedTag;
+      option.textContent = `#${selectedTag}`;
+      tags.append(option);
+    }
+    tags.value = selectedTag;
+    const requestedCategory = fixedCategory || params.get("category") || "";
+    const validCategory = !requestedCategory || categorySlugs.has(requestedCategory);
+    updateCategoryUI(validCategory ? requestedCategory : "");
+    sort = params.get("sort") === "oldest" ? "oldest" : "latest";
+    updateSort();
+    return !validCategory;
+  }
+  function applyCommonParams(url) {
+    const q = search.value.trim();
+    q ? url.searchParams.set("q", q) : url.searchParams.delete("q");
+    tags.value ? url.searchParams.set("tag", tags.value) : url.searchParams.delete("tag");
+    sort === "oldest" ? url.searchParams.set("sort", "oldest") : url.searchParams.delete("sort");
+  }
+  function syncURL(push) {
+    const url = new URL(location.href);
+    applyCommonParams(url);
+    if (!fixedCategory && categories.value) url.searchParams.set("category", categories.value);
+    else url.searchParams.delete("category");
+    history[push ? "pushState" : "replaceState"](null, "", url);
+  }
+  function navigateCategory(category, href) {
+    const slug = categorySlugs.get(category);
+    const url = new URL(href || (slug ? `/categories/${slug}/` : "/archive/"), location.origin);
+    url.searchParams.delete("category");
+    applyCommonParams(url);
+    location.assign(`${url.pathname}${url.search}${url.hash}`);
+  }
   const create = (tag, className, text) => { const element = document.createElement(tag); if (className) element.className = className; if (text !== undefined) element.textContent = text; return element; };
   function draw(sync = true, push = false) {
-    const q = search.value.trim().toLocaleLowerCase("ko"); const tag = tags.value; const category = fixedCategory || categories.value;
-    const found = posts.filter((post) => (!category || post.categories.includes(category)) && (!tag || post.tags.includes(tag)) && (!q || [post.title, post.description, post.text, ...post.tags, ...post.categories].join(" ").toLocaleLowerCase("ko").includes(q))).sort((a, b) => sort === "latest" ? compareAscending(b, a) : compareAscending(a, b));
-    if (sync) syncURL(push); updateSort(); results.replaceChildren(); count.textContent = `${found.length}개의 기록`; reset.hidden = !q && !tag && (!categories.value || fixedCategory);
-    if (!found.length) { const empty = create("div", "empty-state"); empty.append(create("span", "", "◇"), create("h2", "", q || tag || (!fixedCategory && category) ? "조건에 맞는 기록이 없습니다." : "아직 공개된 기록이 없습니다.")); results.append(empty); return; }
-    found.forEach((post, index) => {
+    const q = search.value.trim().toLocaleLowerCase("ko");
+    const tag = tags.value;
+    const category = categories.value;
+    const categoryPosts = posts.filter((post) => !category || post.categories.includes(category));
+    const chronological = categoryPosts
+      .filter((post) =>
+        (!tag || post.tags.includes(tag)) &&
+        (!q || [post.title, post.description, post.text, ...post.tags, ...post.categories]
+          .join(" ")
+          .toLocaleLowerCase("ko")
+          .includes(q)),
+      )
+      .sort(compareAscending);
+    const sequenceByUrl = new Map(
+      chronological.map((post, index) => [post.url, index + 1]),
+    );
+    const found = sort === "latest" ? [...chronological].reverse() : chronological;
+    if (sync) syncURL(push);
+    updateSort();
+    updateCategoryUI(category);
+    results.replaceChildren();
+    count.textContent = `${found.length}개의 기록`;
+    reset.hidden = !q && !tag && !category && sort === "latest";
+    if (!found.length) {
+      const empty = create("div", "empty-state");
+      const hasRefinement = Boolean(q || tag || (!category && posts.length));
+      empty.append(
+        create("span", "", "◇"),
+        create("h2", "", hasRefinement || categoryPosts.length
+          ? "조건에 맞는 기록이 없습니다."
+          : "아직 공개된 기록이 없습니다."),
+      );
+      results.append(empty);
+      return;
+    }
+    found.forEach((post) => {
       const card = create("article", "post-card"); card.dataset.recordOrder = post.recordOrder;
       const time = create("time", "", post.date); time.dateTime = post.date;
       const copy = create("div", "post-row-copy"); const heading = create("h3"); const titleLink = create("a", "", post.title); titleLink.href = post.url; heading.append(titleLink);
-      const meta = create("div", "post-meta"); const sequence = create("span", "result-sequence", String(index + 1).padStart(2, "0")); sequence.setAttribute("aria-label", `목록 순번 ${String(index + 1).padStart(2, "0")}`); meta.append(sequence, create("span", "", `${post.readingTime}분 읽기`)); post.tags.slice(0, 3).forEach((name) => { const link = create("a", "", `#${name}`); link.href = `/archive/?tag=${encodeURIComponent(name)}`; meta.append(link); }); copy.append(heading, meta);
+      const sequenceText = sequenceLabel(sequenceByUrl.get(post.url));
+      const meta = create("div", "post-meta"); const sequence = create("span", "result-sequence", sequenceText); sequence.setAttribute("aria-label", `목록 순번 ${sequenceText}`); meta.append(sequence, create("span", "", `${post.readingTime}분 읽기`)); post.tags.slice(0, 3).forEach((name) => { const link = create("a", "", `#${name}`); link.href = `/archive/?tag=${encodeURIComponent(name)}`; meta.append(link); }); copy.append(heading, meta);
       const categoryLinks = create("div", "category-links"); post.categoryLinks.forEach((item) => { const link = create("a", "", item.name); link.href = `/categories/${item.slug}/`; categoryLinks.append(link); });
       const arrow = create("a", "post-row-arrow", "→"); arrow.href = post.url; arrow.setAttribute("aria-label", `${post.title} 읽기`); card.append(time, copy, categoryLinks, arrow); results.append(card);
     });
   }
-  readURL(); draw(false);
+  if (readURL()) syncURL(false);
+  draw(false);
   form.addEventListener("submit", (event) => { event.preventDefault(); draw(true, true); });
   search.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => draw(true), 120); });
   tags.addEventListener("change", () => draw(true, true));
-  categories.addEventListener("change", () => { if (fixedCategory && categories.value !== fixedCategory) { const url = new URL("/archive/", location.origin); if (categories.value) url.searchParams.set("category", categories.value); location.href = `${url.pathname}${url.search}`; return; } draw(true, true); });
+  categories.addEventListener("change", () => {
+    if (fixedCategory) navigateCategory(categories.value);
+    else draw(true, true);
+  });
+  categoryLinks.forEach((link) => link.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const category = link.dataset.categoryName || "";
+    if (fixedCategory) navigateCategory(category, link.href);
+    else {
+      categories.value = category;
+      draw(true, true);
+    }
+  }));
   sortToggle.addEventListener("click", () => { sort = sort === "latest" ? "oldest" : "latest"; draw(true, true); });
-  reset.addEventListener("click", () => { search.value = ""; tags.value = ""; categories.value = fixedCategory; sort = "latest"; draw(true, true); search.focus(); });
-  addEventListener("popstate", () => { readURL(); draw(false); });
+  reset.addEventListener("click", () => {
+    if (fixedCategory) {
+      location.assign("/archive/");
+      return;
+    }
+    search.value = "";
+    tags.value = "";
+    categories.value = "";
+    sort = "latest";
+    draw(true, true);
+    search.focus();
+  });
+  addEventListener("popstate", () => {
+    if (readURL()) syncURL(false);
+    draw(false);
+  });
 }

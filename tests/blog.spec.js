@@ -111,22 +111,78 @@ test("search, tags, URL restoration and safe search input", async ({
 test("published-date sorting preserves filters and URL state", async ({ page }) => {
   await page.goto("/archive/?tag=SECTOR");
   const sequences = page.locator("#archive-results .result-sequence");
-  await expect(sequences).toHaveText(["01", "02", "03", "04", "05"]);
+  await expect(sequences).toHaveText(["05", "04", "03", "02", "01"]);
   await page.getByRole("button", { name: "현재 최신순, 오래된순으로 전환" }).click();
   await expect(page).toHaveURL(/tag=SECTOR/);
   await expect(page).toHaveURL(/sort=oldest/);
   await expect(page.locator("#tag-filter")).toHaveValue("SECTOR");
   await expect(sequences).toHaveText(["01", "02", "03", "04", "05"]);
   await page.evaluate(() => history.back());
-  await expect(sequences.first()).toHaveText("01");
+  await expect(sequences.first()).toHaveText("05");
   await page.evaluate(() => history.forward());
   await expect(sequences.first()).toHaveText("01");
   await page.reload();
   await expect(page.getByRole("button", { name: "현재 오래된순, 최신순으로 전환" })).toBeVisible();
   await expect(sequences.first()).toHaveText("01");
   await page.getByRole("button", { name: "현재 오래된순, 최신순으로 전환" }).press("Enter");
-  await expect(sequences.first()).toHaveText("01");
+  await expect(sequences.first()).toHaveText("05");
   await expect(page).not.toHaveURL(/sort=oldest/);
+});
+
+test("category selection synchronizes controls, heading, results, URL and history", async ({ page }) => {
+  const category = "블로그/기술문서";
+  await page.goto("/archive/?q=EIP&tag=Ethereum");
+  await page.locator("#category-filter").selectOption(category);
+  await expect(page.locator("#category-filter")).toHaveValue(category);
+  await expect(page.locator(".category-shortcuts [aria-current=page]")).toHaveText(category);
+  await expect.poll(() => page.locator(".category-shortcuts [aria-current=page]").evaluate((link) => {
+    const linkRect = link.getBoundingClientRect();
+    const navRect = link.parentElement.getBoundingClientRect();
+    return linkRect.left >= navRect.left && linkRect.right <= navRect.right;
+  })).toBeTruthy();
+  await expect(page.locator("#archive-list-title")).toHaveText(`${category} 기록`);
+  await expect(page).toHaveURL(/q=EIP/);
+  await expect(page).toHaveURL(/tag=Ethereum/);
+  await expect(page).toHaveURL(/category=/);
+  const filteredCount = await page.locator("#archive-results .post-card").count();
+  expect(filteredCount).toBeGreaterThan(0);
+  await expect(page.locator("#result-count")).toHaveText(`${filteredCount}개의 기록`);
+  await expect(page.locator("#archive-results .result-sequence")).toHaveText(
+    Array.from({ length: filteredCount }, (_, index) =>
+      String(filteredCount - index).padStart(2, "0"),
+    ),
+  );
+
+  await page.getByRole("navigation", { name: "카테고리 바로가기" })
+    .getByRole("link", { name: "CTF/Wargame", exact: true })
+    .click();
+  await expect(page.locator("#category-filter")).toHaveValue("CTF/Wargame");
+  await expect(page.locator("#archive-list-title")).toHaveText("CTF/Wargame 기록");
+  await expect(page.locator("#result-count")).toHaveText("0개의 기록");
+  await expect(page.locator("#archive-results")).toContainText("조건에 맞는 기록이 없습니다.");
+  await expect(page).toHaveURL(/q=EIP/);
+  await expect(page).toHaveURL(/tag=Ethereum/);
+
+  await page.goBack();
+  await expect(page.locator("#category-filter")).toHaveValue(category);
+  await expect(page.locator("#archive-list-title")).toHaveText(`${category} 기록`);
+  await page.goForward();
+  await expect(page.locator("#category-filter")).toHaveValue("CTF/Wargame");
+  await page.getByRole("button", { name: "필터 초기화" }).click();
+  await expect(page.locator("#category-filter")).toHaveValue("");
+  await expect(page.locator(".category-shortcuts [aria-current=page]")).toHaveText("전체");
+  await expect(page.locator("#archive-list-title")).toHaveText("전체 기록");
+  await expect(page).not.toHaveURL(/category=|q=|tag=|sort=/);
+
+  await page.goto("/categories/");
+  await page.locator(`.topic-directory a[href="/categories/blog-docs/"]`).click();
+  await expect(page.locator("#category-filter")).toHaveValue(category);
+  await expect(page.locator(".category-switcher [aria-current=page]")).toHaveText(category);
+  await expect(page.locator("#archive-list-title")).toHaveText(`${category} 기록`);
+  await page.goto("/categories/competitions-certifications/");
+  await expect(page.locator("#archive-list-title")).toHaveText("공모전/자격증 기록");
+  await expect(page.locator("#result-count")).toHaveText("0개의 기록");
+  await expect(page.locator("#archive-results")).toContainText("아직 공개된 기록이 없습니다.");
 });
 
 test("gapped fixture keeps record data while recalculating display sequences", async ({ page }) => {
@@ -147,8 +203,29 @@ test("gapped fixture keeps record data while recalculating display sequences", a
   await expect(page.locator("#archive-results .result-sequence")).toHaveText(["01", "02", "03"]);
   expect(await page.locator("#archive-results .post-card").evaluateAll((nodes) => nodes.map((node) => node.dataset.recordOrder))).toEqual(["3", "8", "12"]);
   await page.getByRole("button", { name: "현재 오래된순, 최신순으로 전환" }).click();
-  await expect(page.locator("#archive-results .result-sequence")).toHaveText(["01", "02", "03"]);
+  await expect(page.locator("#archive-results .result-sequence")).toHaveText(["03", "02", "01"]);
   expect(await page.locator("#archive-results .post-card").evaluateAll((nodes) => nodes.map((node) => node.dataset.recordOrder))).toEqual(["12", "8", "3"]);
+});
+
+test("display sequences keep three or more digits visible", async ({ page }) => {
+  const fixture = Array.from({ length: 101 }, (_, index) => ({
+    title: `기록 ${index + 1}`,
+    description: "세 자리 순번 검사",
+    url: `/fixture/${index + 1}/`,
+    date: `2026-01-${String((index % 28) + 1).padStart(2, "0")}`,
+    recordOrder: index + 1,
+    categories: ["개발"],
+    tags: ["fixture"],
+    readingTime: 1,
+    categoryLinks: [{ name: "개발", slug: "development" }],
+    text: "fixture",
+  }));
+  await page.route("**/search.json", (route) => route.fulfill({ json: fixture }));
+  await page.goto("/archive/");
+  const sequences = page.locator("#archive-results .result-sequence");
+  await expect(sequences.first()).toHaveText("101");
+  await expect(sequences.last()).toHaveText("01");
+  await expect.poll(() => sequences.first().evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy();
 });
 
 test("archive sorting uses published date before the stable record number", async ({ page }) => {
@@ -175,7 +252,7 @@ test("archive sorting uses published date before the stable record number", asyn
     "같은 날짜의 앞 번호",
     "번호는 크지만 오래된 글",
   ]);
-  await expect(page.locator("#archive-results .result-sequence")).toHaveText(["01", "02", "03", "04"]);
+  await expect(page.locator("#archive-results .result-sequence")).toHaveText(["04", "03", "02", "01"]);
   await page.getByRole("button", { name: "현재 최신순, 오래된순으로 전환" }).click();
   await expect(page.locator("#archive-results h3")).toHaveText([
     "번호는 크지만 오래된 글",
@@ -183,6 +260,7 @@ test("archive sorting uses published date before the stable record number", asyn
     "같은 날짜의 뒤 번호",
     "번호는 작지만 최신 글",
   ]);
+  await expect(page.locator("#archive-results .result-sequence")).toHaveText(["01", "02", "03", "04"]);
 });
 test("post, TOC, code copy, theme persistence, overflow and accessibility", async ({
   page,
@@ -364,8 +442,8 @@ test("static navigation works without JavaScript", async ({ browser }, testInfo)
   const staticCards = page.locator("#archive-results .post-card");
   const staticCount = await staticCards.count();
   expect(staticCount).toBeGreaterThan(0);
-  await expect(page.locator("#archive-results .result-sequence").first()).toHaveText("01");
-  await expect(page.locator("#archive-results .result-sequence").last()).toHaveText(String(staticCount).padStart(2, "0"));
+  await expect(page.locator("#archive-results .result-sequence").first()).toHaveText(String(staticCount).padStart(2, "0"));
+  await expect(page.locator("#archive-results .result-sequence").last()).toHaveText("01");
   await page.locator('.post-card h3 a[href="/posts/github-pages-blog/"]').click();
   await expect(page.locator(".article-prose")).toContainText(
     "블로그를 만든 이유",

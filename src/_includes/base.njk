@@ -43,6 +43,7 @@
   <link rel="alternate" type="application/rss+xml" title="{{ site.name }} RSS" href="/feed.xml">
   <link rel="preload" href="/assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/SpaceGroteskVariable.woff2" as="font" type="font/woff2" crossorigin>
+  {% if page.url == '/' %}<link rel="preload" href="/assets/images/atlas/atlas-ship-v20261125.webp" as="image" fetchpriority="high"><link rel="preload" href="/assets/images/atlas/atlas-crystal-v20261125.webp" as="image" fetchpriority="high">{% endif %}
   <script src="/assets/theme.js"></script>
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/app.js" defer></script>
@@ -57,12 +58,12 @@
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 
   {% if page.url == '/' %}
-  <section class="launch-intro" data-launch-intro aria-hidden="true" aria-label="Orbital Atlas 궤도 진입 화면">
+  <section class="launch-intro" data-launch-intro data-intro-flight-ms="2800" data-intro-exit-ms="400" data-intro-asset-wait-ms="1500" aria-hidden="true" aria-label="Orbital Atlas 궤도 진입 화면">
     <button class="launch-skip" type="button" data-launch-skip>Skip <span aria-hidden="true">Esc</span></button>
     <div class="launch-atlas" aria-hidden="true">
       <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice"><ellipse cx="500" cy="315" rx="410" ry="205"/><ellipse cx="500" cy="315" rx="310" ry="142"/><path d="M70 395c195 145 675 145 870-20"/></svg>
-      <img class="launch-crystal" src="/assets/images/atlas/atlas-crystal-v20261125.webp" alt="" width="720" height="720">
-      <img class="launch-ship-image" src="/assets/images/atlas/atlas-ship-v20261125.webp" alt="" width="640" height="640">
+      <img class="launch-crystal" data-intro-critical src="/assets/images/atlas/atlas-crystal-v20261125.webp" alt="" width="720" height="720" decoding="async" fetchpriority="high">
+      <img class="launch-ship-image" data-intro-critical src="/assets/images/atlas/atlas-ship-v20261125.webp" alt="" width="640" height="640" decoding="async" fetchpriority="high">
       <span class="launch-pulse"></span>
     </div>
     <div class="launch-copy"><img src="/assets/icons/atlas-planet-ring-v20261125.svg" alt="" width="56" height="56"><p>ORBITAL ATLAS</p><h1>somani's archive</h1><button type="button" data-launch-enter>ENTER ATLAS <span aria-hidden="true">→</span></button></div>
