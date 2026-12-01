@@ -13,6 +13,7 @@ loadLanguages([
   "css",
   "javascript",
   "c",
+  "solidity",
 ]);
 const categories = JSON.parse(fs.readFileSync("src/_data/topics.json", "utf8"));
 const strip = (value) =>
