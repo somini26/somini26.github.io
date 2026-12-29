@@ -43,10 +43,15 @@
   <link rel="alternate" type="application/rss+xml" title="{{ site.name }} RSS" href="/feed.xml">
   <link rel="preload" href="/assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/SpaceGroteskVariable.woff2" as="font" type="font/woff2" crossorigin>
-  {% if page.url == '/' %}<link rel="preload" href="/assets/images/atlas/atlas-ship-v20261125.webp" as="image" fetchpriority="high"><link rel="preload" href="/assets/images/atlas/atlas-crystal-v20261125.webp" as="image" fetchpriority="high">{% endif %}
-  <script src="/assets/theme.js"></script>
+  {% if page.url == '/' %}
+    <link rel="preload" href="/assets/dust.webp" as="image">
+    <link rel="preload" href="/assets/sky.webp" as="image">
+    <link rel="modulepreload" href="/assets/space.js">
+  {% endif %}
   <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/theme.js"></script>
   <script src="/assets/app.js" defer></script>
+  <script type="module" src="/assets/library.js"></script>
 </head>
 {% set room = 'home' %}
 {% if page.url and '/categories/' in page.url %}{% set room = 'categories' %}{% endif %}
@@ -57,26 +62,14 @@
 <body class="site-page room-{{ room }}{% if page.url == '/' %} home-page{% endif %}{% if layout == 'post.njk' %} article-page{% endif %}" data-room="{{ room }}">
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 
-  {% if page.url == '/' %}
-  <section class="launch-intro" data-launch-intro data-intro-flight-ms="2800" data-intro-exit-ms="400" data-intro-asset-wait-ms="1500" aria-hidden="true" aria-label="Orbital Atlas 궤도 진입 화면">
-    <button class="launch-skip" type="button" data-launch-skip>Skip <span aria-hidden="true">Esc</span></button>
-    <div class="launch-atlas" aria-hidden="true">
-      <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice"><ellipse cx="500" cy="315" rx="410" ry="205"/><ellipse cx="500" cy="315" rx="310" ry="142"/><path d="M70 395c195 145 675 145 870-20"/></svg>
-      <img class="launch-crystal" data-intro-critical src="/assets/images/atlas/atlas-crystal-v20261125.webp" alt="" width="720" height="720" decoding="async" fetchpriority="high">
-      <img class="launch-ship-image" data-intro-critical src="/assets/images/atlas/atlas-ship-v20261125.webp" alt="" width="640" height="640" decoding="async" fetchpriority="high">
-      <span class="launch-pulse"></span>
-    </div>
-    <div class="launch-copy"><img src="/assets/icons/atlas-planet-ring-v20261125.svg" alt="" width="56" height="56"><p>ORBITAL ATLAS</p><h1>somani's archive</h1><button type="button" data-launch-enter>ENTER ATLAS <span aria-hidden="true">→</span></button></div>
-  </section>
-  {% endif %}
-
+  {% if room == 'home' %}<section class="intro" data-launch-intro data-intro-flight-ms="2800" data-intro-exit-ms="400" aria-hidden="true" hidden><canvas></canvas><button data-launch-skip>Skip · Esc</button></section>{% endif %}
   <header class="site-header">
     <div class="site-header-inner">
-      <a class="site-wordmark" href="/" aria-label="somani's archive 홈"><img src="/assets/icons/atlas-planet-ring-v20261125.svg" alt="" width="52" height="52"><strong>somani's archive</strong></a>
+      <a class="site-wordmark" href="/" aria-label="somani's archive 홈"><img src="/assets/ring.webp" alt="" width="86" height="48"><strong>somani’s archive</strong></a>
       <span class="brand-rule" aria-hidden="true"></span>
       <nav id="main-nav" class="desktop-nav" aria-label="주 메뉴">
         {% for label, href, key in [['Home','/','home'],['Categories','/categories/','categories'],['Archive','/archive/','archive'],['About','/about/','about']] %}
-        {% set navKey = key %}<a href="{{ href }}"{% if page.url == href or (href == '/archive/' and layout == 'post.njk') or (href == '/categories/' and page.url and '/categories/' in page.url) %} aria-current="page"{% endif %}>{% include 'nav-icon.njk' %}<span>{{ label }}</span></a>
+        {% set navKey = key %}<a href="{{ href }}"{% if page.url == href or (href == '/categories/' and page.url and '/categories/' in page.url) %} aria-current="page"{% endif %}><span>{{ label }}</span></a>
         {% endfor %}
       </nav>
       <div class="header-tools">
@@ -88,7 +81,7 @@
           <div class="mobile-menu-panel">
             <nav aria-label="모바일 주 메뉴">
               {% for label, href, key in [['Home','/','home'],['Categories','/categories/','categories'],['Archive','/archive/','archive'],['About','/about/','about']] %}
-              {% set navKey = key %}<a href="{{ href }}"{% if page.url == href or (href == '/archive/' and layout == 'post.njk') or (href == '/categories/' and page.url and '/categories/' in page.url) %} aria-current="page"{% endif %}>{% include 'nav-icon.njk' %}<span>{{ label }}</span></a>
+              {% set navKey = key %}<a href="{{ href }}"{% if page.url == href or (href == '/categories/' and page.url and '/categories/' in page.url) %} aria-current="page"{% endif %}><span>{{ label }}</span></a>
               {% endfor %}
             </nav>
             <a href="/archive/">기록 검색</a>

@@ -158,6 +158,7 @@ export default function (config) {
     posts.map((p) => ({
       title: inlineText(p.data.title),
       description: inlineText(p.data.description),
+      ...(p.data.series ? { series: p.data.series, sequence: p.data.sequence } : {}),
       recordOrder: Number(p.data.recordOrder),
       url: p.url,
       date: new Date(p.date).toISOString().slice(0, 10),

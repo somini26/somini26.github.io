@@ -1,0 +1,327 @@
+import { solar, flight } from "./solar.js";
+import { sphere } from "./sphere.js";
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+export function space(select) {
+  const box = document.querySelector(".scene"),
+    canvas = box.querySelector("canvas"),
+    ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const initial = {
+    yaw: 0,
+    pitch: select ? 0 : 0.255,
+    zoom: 1,
+    auto: !reduced,
+    time: 0,
+    opened: [],
+  };
+  let state = { ...initial, ...history.state?.camera },
+    w,
+    h,
+    dx = 0,
+    dy = 0,
+    frame,
+    last = 0,
+    visible = true,
+    drag = false,
+    start,
+    pinch,
+    target,
+    released = 0,
+    dirty = true;
+  const el = document.querySelector(".tools"),
+    auto = el.querySelector("[data-action=auto]");
+  const scene = select ? sphere(box, select) : solar(box);
+  const pointers = new Map();
+  const current = () => structuredClone(state);
+  function save() {
+    history.replaceState({ ...history.state, camera: current() }, "");
+  }
+  function update() {
+    auto.textContent = state.auto ? "Ⅱ" : "▷";
+    auto.ariaLabel = state.auto ? "자동 회전 정지" : "자동 회전 시작";
+    dirty = true;
+  }
+  function pause() {
+    state.auto = false;
+    target = null;
+    dx = dy = 0;
+    update();
+  }
+  function turn(x, y) {
+    state.yaw += x;
+    const range = select ? [-1.571, 1.571] : [0.07, 1.25];
+    state.pitch = clamp(state.pitch + y, ...range);
+    dirty = true;
+  }
+  function zoom(k) {
+    state.zoom = clamp(state.zoom * k, 0.6, select ? 3 : 2.1);
+    dirty = true;
+  }
+  function reset() {
+    pause();
+    state = { ...initial };
+    update();
+    scene.reset?.();
+  }
+  el.onclick = (e) => {
+    switch (e.target.dataset.action) {
+      case "auto":
+        state.auto = !state.auto;
+        target = null;
+        update();
+        break;
+      case "in":
+        zoom(1.16);
+        break;
+      case "out":
+        zoom(1 / 1.16);
+        break;
+      case "reset":
+        reset();
+    }
+  };
+  box.addEventListener(
+    "wheel",
+    (e) => {
+      if (!e.ctrlKey) {
+        e.preventDefault();
+        zoom(Math.exp(-e.deltaY * 0.001));
+      }
+    },
+    { passive: false },
+  );
+  function distance() {
+    const [a, b] = pointers.values();
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  }
+  box.ondragstart = (e) => e.preventDefault();
+  box.addEventListener(
+    "click",
+    (e) => {
+      if (drag && e.detail) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
+  box.onpointerdown = (e) => {
+    if (e.button) return;
+    e.target.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, e);
+    dx = dy = 0;
+    target = null;
+    if (pointers.size === 1) {
+      start = e;
+      drag = false;
+    } else {
+      drag = true;
+      pinch = distance();
+      for (const id of pointers.keys()) box.setPointerCapture(id);
+    }
+  };
+  function local(e) {
+    const r = box.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+  box.onpointermove = (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) {
+      scene.hover?.(...local(e));
+      dirty = true;
+      return;
+    }
+    pointers.set(e.pointerId, e);
+    if (pointers.size > 1) {
+      const d = distance();
+      zoom(d / Math.max(1, pinch));
+      pinch = d;
+      return;
+    }
+    if (
+      !drag &&
+      Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < 6
+    )
+      return;
+    if (!drag) box.setPointerCapture(e.pointerId);
+    drag = true;
+    const k = select ? 3 / Math.min(w, h) : 5 / w;
+    dx = (e.clientX - prev.clientX) * k;
+    dy = (e.clientY - prev.clientY) * (select ? k : 0.003);
+    turn(dx, dy);
+  };
+  box.onpointerup = (e) => {
+    if (!pointers.delete(e.pointerId)) return;
+    released = performance.now();
+    if (!drag && !start.target.closest("a,button"))
+      scene.click?.(...local(e), e);
+    if (reduced || e.timeStamp - (scene.moveTime || e.timeStamp) > 100)
+      dx = dy = 0;
+  };
+  box.addEventListener("pointermove", (e) => (scene.moveTime = e.timeStamp));
+  box.onpointercancel = (e) => {
+    pointers.delete(e.pointerId);
+    dx = dy = 0;
+    drag = true;
+  };
+  box.onpointerleave = () => scene.hover?.(-500, -500);
+  box.onkeydown = (e) => {
+    const { key } = e;
+    if (key.startsWith("Arrow"))
+      turn(
+        { ArrowRight: 0.13, ArrowLeft: -0.13 }[key] || 0,
+        { ArrowDown: 0.08, ArrowUp: -0.08 }[key] || 0,
+      );
+    else if ("+-=".includes(key)) zoom(key === "-" ? 0.88 : 1.14);
+    else if (key === "0") reset();
+    else if (key === "Enter" && e.target === box)
+      box.querySelector("button:not([hidden]),a")?.click();
+    else return;
+    e.preventDefault();
+  };
+  if (select)
+    addEventListener("keydown", (e) => {
+      if (e.key === "Escape") select();
+    });
+  function size() {
+    w = box.clientWidth;
+    h = box.clientHeight;
+    const dpr = Math.min(devicePixelRatio, 1.6);
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dirty = true;
+  }
+  new ResizeObserver(size).observe(box);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    run();
+  }).observe(box);
+  function run() {
+    cancelAnimationFrame(frame);
+    if (visible && !document.hidden) frame = requestAnimationFrame(draw);
+  }
+  let cost = 0;
+  function draw(now) {
+    const dt = Math.min(50, now - last);
+    if (dt < (cost > 18 ? 40 : 28) && !dirty) return run();
+    last = now;
+    if (target) {
+      const f = Math.min(1, (now - target.start) / 600),
+        t = f * f * (3 - 2 * f);
+      state.yaw = target.y + target.dy * t;
+      state.pitch = target.p + target.dp * t;
+      if (f === 1) target = null;
+      dirty = true;
+    } else if (!pointers.size) {
+      if (now - released > 480) dx = dy = 0;
+      if (Math.abs(dx) + Math.abs(dy) > 0.0002) {
+        const k = Math.exp(-dt / 94);
+        turn(dx * (1 - k) * 5, dy * (1 - k) * 5);
+        dx *= k;
+        dy *= k;
+      }
+      if (state.auto) {
+        state.time += dt;
+        state.yaw += dt * (select ? 0.000043 : 0.000008);
+        dirty = true;
+      }
+    }
+    if (dirty || scene.active?.()) {
+      const before = performance.now();
+      ctx.clearRect(0, 0, w, h);
+      scene.paint(
+        ctx,
+        w,
+        h,
+        state,
+        document.documentElement.dataset.theme === "light",
+        now,
+        reduced,
+      );
+      cost = 0.9 * cost + 0.1 * (performance.now() - before);
+      dirty = false;
+    }
+    run();
+  }
+  new MutationObserver(() => (dirty = true)).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  document.addEventListener("visibilitychange", run);
+  addEventListener("pageswap", save);
+  // Persist only after an interaction. Camera frames never append history entries.
+  let saveTimer;
+  function afterMotion() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 660);
+  }
+  box.addEventListener("keydown", afterMotion);
+  el.addEventListener("click", afterMotion);
+  box.addEventListener("click", afterMotion);
+  box.addEventListener("pointerup", () => setTimeout(save, 520));
+  box.addEventListener("wheel", () => requestAnimationFrame(save), {
+    passive: true,
+  });
+  addEventListener("pagehide", () => {
+    clearTimeout(saveTimer);
+    cancelAnimationFrame(frame);
+    save();
+  });
+  addEventListener("pageshow", () => {
+    box.classList.remove("approach");
+    run();
+  });
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (e.target.closest("a")) save();
+    },
+    true,
+  );
+  canvas.addEventListener("contextrestored", () => {
+    box.classList.add("ready");
+    size();
+  });
+  canvas.addEventListener("contextlost", () => box.classList.remove("ready"));
+  size();
+  update();
+  box.classList.add("ready");
+  draw(performance.now());
+  if (!select) {
+    flight(reduced);
+    return;
+  }
+  return {
+    snapshot: current,
+    save,
+    restore: (s) => {
+      state = s;
+      target = null;
+      update();
+    },
+    set(groups, grow) {
+      scene.set(groups, grow && !reduced);
+      dirty = true;
+    },
+    focus(p, instant) {
+      const pos = scene.choose(p, state);
+      dirty = true;
+      if (!pos) {
+        target = null;
+        return;
+      }
+      if (instant && history.state?.camera) return;
+      pause();
+      const angle = -pos.lon - state.yaw;
+      target = {
+        start: performance.now() - (instant || reduced ? 650 : 0),
+        y: state.yaw,
+        p: state.pitch,
+        dy: Math.atan2(Math.sin(angle), Math.cos(angle)),
+        dp: pos.lat - state.pitch,
+      };
+    },
+  };
+}

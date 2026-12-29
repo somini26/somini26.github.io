@@ -1,0 +1,313 @@
+import { test, expect } from "@playwright/test";
+import { group } from "../src/assets/relations.js";
+import fs from "node:fs";
+const data = () => JSON.parse(fs.readFileSync("_site/search.json"));
+const sleep = (page, n = 200) => page.waitForTimeout(n);
+const errors = new WeakMap();
+test.beforeEach(async ({ page }) => {
+  errors.set(page, []);
+  page.on("pageerror", (e) => errors.get(page).push(e.message));
+  page.on("console", (e) => {
+    if (e.type() === "error" && !e.text().includes("ERR_FAILED"))
+      errors.get(page).push(e.text());
+  });
+});
+test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]));
+test("첫 비행과 재생 및 건너뛰기", async ({ page: p }) => {
+  await p.goto("/");
+  const intro = p.locator(".intro");
+  await expect(intro).toBeVisible();
+  const start = Date.now();
+  await expect(intro).toBeHidden({ timeout: 5000 });
+  expect(Date.now() - start).toBeGreaterThan(2650);
+  expect(Date.now() - start).toBeLessThan(4000);
+  await p.reload();
+  await expect(p.locator(".ready")).toBeVisible();
+  await expect(intro).toBeHidden();
+  for (const key of ["Escape", "Enter"]) {
+    await p.locator(".flight button[data-intro-replay]").click();
+    await expect(intro).toBeVisible();
+    await p.keyboard.press(key);
+    await expect(intro).toBeHidden();
+  }
+});
+test("3D 드래그, 감속, 휠, 키보드, 터치", async ({ page: p, isMobile }) => {
+  for (const url of ["/", "/categories/"]) {
+    await p.goto(url);
+    await p.locator(".ready").waitFor();
+    await p.keyboard.press("Escape");
+    await p.locator("[data-action=auto]").click();
+    const scene = p.locator(".scene"),
+      b = await scene.boundingBox();
+    const x = Math.round(b.x + b.width * 0.41),
+      y = Math.round(b.y + b.height * 0.71);
+    const coords = () =>
+      p
+        .locator(".planet,.star")
+        .evaluateAll((nodes) =>
+          nodes.map((n) => (n.hidden ? "" : n.style.transform)).join(),
+        );
+    await sleep(p);
+    const original = await coords();
+    const back = await p
+      .locator(".star[hidden]")
+      .evaluateAll((nodes) => nodes.map((n) => n.title));
+    if (isMobile) {
+      const c = await p.context().newCDPSession(p);
+      const touch = (type, pts) =>
+        c.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: pts.map((x, id) => ({ x, y, id })),
+        });
+      await touch("touchStart", [x, x + 60]);
+      await touch("touchMove", [x - 50, x + 95]);
+      await touch("touchEnd", []);
+      await sleep(p);
+      expect(await coords()).not.toBe(original);
+      await touch("touchStart", [x - 50, x + 95]);
+      await touch("touchMove", [x, x + 60]);
+      await touch("touchEnd", []);
+      await sleep(p);
+      await touch("touchStart", [x]);
+      await touch("touchMove", [x + 100]);
+      await touch("touchEnd", []);
+    } else {
+      await p.mouse.move(x, y);
+      await p.mouse.down();
+      await p.mouse.move(x + 151, y - 44, { steps: 9 });
+      await sleep(p, 40);
+      const during = await coords();
+      await p.mouse.up();
+      await sleep(p);
+      expect(await coords()).not.toBe(during);
+    }
+    await sleep(p, 840);
+    const end = await coords();
+    expect(end).not.toBe(original);
+    await sleep(p, 180);
+    expect(await coords()).toEqual(end);
+    if (back.length)
+      expect(
+        await p
+          .locator(".star:visible")
+          .evaluateAll(
+            (nodes, back) => nodes.some((n) => back.includes(n.title)),
+            back,
+          ),
+      ).toBeTruthy();
+    expect(new URL(p.url()).pathname).toBe(url);
+    await p.mouse.move(x, y);
+    await p.mouse.wheel(0, 145);
+    await sleep(p);
+    expect(await coords()).not.toBe(end);
+    await scene.focus();
+    await p.keyboard.press("ArrowLeft");
+    await p.keyboard.press("+");
+    await p.keyboard.press("0");
+    await expect(p.locator("[data-action=auto]")).toHaveAccessibleName(
+      "자동 회전 정지",
+    );
+  }
+});
+test("별 선택, 글 읽기, 돌아오기, 연도 및 성장 과정", async ({
+  page: p,
+  isMobile,
+}) => {
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.goto("/");
+  await p.locator(".ready").waitFor();
+  await p.locator('[href="/categories/blog-docs/"].planet').click();
+  await expect(p.locator("#count")).toContainText("블로그/기술문서");
+  await expect(p.locator(".row")).toHaveCount(
+    data().filter((x) => x.categories.includes("블로그/기술문서")).length,
+  );
+  const star = p.locator(".star:visible").first();
+  if (isMobile) await star.tap();
+  else await star.click();
+  await expect(p.locator(".read")).toBeVisible();
+  await sleep(p, 160);
+  const url = p.url(),
+    title = await p.locator("#preview h3").textContent();
+  await p.locator(".theme-toggle").click();
+  await p.locator(".read").click();
+  await expect(p.locator(".article-header h1")).toHaveText(title);
+  await expect(p.locator("html")).toHaveAttribute("data-theme", "light");
+  await p.goBack();
+  await expect(p.locator("#preview h3")).toHaveText(title);
+  expect(p.url()).toBe(url);
+  await p.keyboard.press("Escape");
+  await p.locator("#year").selectOption({ index: 1 });
+  await p.locator("#play").click();
+  await p.locator("#play").click();
+  await expect(p.locator("#play")).toContainText("재개");
+  await p.locator("#play").click();
+  await p.locator("#restart").click();
+  await p.locator("#stop").click();
+  await p.goto("/categories/ctf-wargame/");
+  const cluster = p.locator(".cluster:visible").first();
+  {
+    await expect(cluster).toBeVisible();
+    await cluster.click();
+    await expect(p.locator(".cluster").filter({ hasText: "−" })).toBeVisible();
+    await p.locator(".cluster").filter({ hasText: "−" }).click();
+  }
+});
+test("아카이브 번호와 조합 검색, 달력 날짜, 본문 탐색", async ({
+  page: p,
+  isMobile,
+}) => {
+  await p.goto("/archive/");
+  await expect(p.locator(".row b").first()).toHaveText(String(data().length));
+  await p.locator("#sort-toggle").click();
+  await expect(p.locator(".row b").first()).toHaveText("01");
+  await p.selectOption("[name=category]", "블로그/기술문서");
+  await p.selectOption("[name=tag]", "EIP");
+  await expect(p.locator(".row")).toHaveCount(
+    data().filter(
+      (a) => a.tags.includes("EIP") && a.categories.includes("블로그/기술문서"),
+    ).length,
+  );
+  await p.selectOption("[name=month]", "01");
+  await expect(p.locator("#records")).toContainText("없습니다");
+  await p.goBack();
+  await expect(p.locator(".row").first()).toBeVisible();
+  await p.goForward();
+  await expect(p.locator(".row")).toHaveCount(0);
+  await p.locator("#refine button[type=reset]").click();
+  await expect(p.locator(".row b").first()).toHaveText(String(data().length));
+  await p.locator("#pages button").filter({ hasText: "2" }).first().click();
+  await expect(p.locator(".row b").first()).toHaveText(
+    String(data().length - 6),
+  );
+  await p.goto("/about/");
+  await p.locator("#year").selectOption(data()[0].date.slice(0, 4));
+  await p.locator('#calendar a[title^="' + data()[0].date + '"]').click();
+  await expect(p.locator(".row")).toHaveCount(
+    data().filter((a) => a.date === data()[0].date).length,
+  );
+  await p.goto("/eip/5/");
+  if (isMobile) await p.locator(".toc-panel summary").click();
+  const link = p.locator(".toc-scroll a").nth(1);
+  await link.click();
+  await sleep(p);
+  await expect(link).toHaveAttribute("aria-current", "location");
+  await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await p.locator(".copy-button").first().click();
+  await expect(p.locator(".copy-button").first()).toContainText("완료");
+});
+test("연결 경계와 대량 자료", async ({ page: p }) => {
+  const item = data()[0];
+  const fake = (n) =>
+    Array.from({ length: n }, (_, i) => ({
+      ...item,
+      url: "/sample/" + i + "/",
+      tags: ["topic"],
+      date: "2024-02-29",
+      id: i + 1,
+      recordOrder: i + 1,
+    }));
+  const age = [30, 31, 90, 91, 91, 91];
+  const samples = fake(6).map((p, i) => ({
+    ...p,
+    date: new Date(Date.UTC(2025, 0, 1 - age[i])).toISOString().slice(0, 10),
+  }));
+  const groups = group(samples, "2025-01-01");
+  expect(groups.map((g) => g.posts.length)).toEqual([1, 5]);
+  expect(groups[1].old.length).toBe(3);
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  for (const n of [0, 1, 101, 300, 500]) {
+    const records = fake(n);
+    await p.route("**/search.json", (r) => r.fulfill({ json: records }));
+    await p.goto("/categories/");
+    await expect(p.locator("#count")).toContainText(n + "개의 기록");
+    await expect(p.locator(".star")).toHaveCount(n);
+    await expect(p.locator(".row")).toHaveCount(n);
+    if (n > 0)
+      await expect(p.locator(".row b").first()).toHaveText(
+        String(n).padStart(2, "0"),
+      );
+    if (n > 2) await expect(p.locator(".cluster")).toHaveCount(1);
+  }
+});
+test("검색 네트워크 장애와 정적 목록", async ({
+  page: p,
+  browser,
+  baseURL,
+}) => {
+  await p.route("**/search.json", (r) => r.abort("failed"));
+  await p.goto("/categories/");
+  await expect(p.locator(".fallback")).toHaveCount(data().length);
+  const plain = await browser.newPage({ javaScriptEnabled: false });
+  await plain.goto(baseURL + "/");
+  await expect(plain.locator(".planet")).toHaveCount(6);
+  await plain.goto(baseURL + "/archive/");
+  await expect(plain.locator(".fallback")).toHaveCount(data().length);
+  await plain.close();
+});
+
+test("Archive 101개 페이지 경계와 윤년, 시리즈 없는 글", async ({
+  page: p,
+}) => {
+  const seed = data()[0];
+  const fixture = Array.from({ length: 101 }, (_, i) => ({
+    ...seed,
+    url: "/example/" + i + "/",
+    recordOrder: i + 1,
+    date: "2024-02-29",
+    tags: ["Verification"],
+    text: "test",
+  }));
+  await p.route("**/search.json", (r) => r.fulfill({ json: fixture }));
+  await p.goto("/archive/");
+  const seq = p.locator(".result-sequence");
+  await expect(seq.first()).toHaveText("101");
+  expect(
+    await seq.first().evaluate((n) => n.scrollWidth <= n.clientWidth),
+  ).toBeTruthy();
+  await p.locator("#pages button").filter({ hasText: /^17$/ }).click();
+  await expect(seq.last()).toHaveText("01");
+  await p.goto("/about/");
+  await p.locator("#year").selectOption("2024");
+  await expect(p.locator("#calendar a")).toHaveCount(366);
+  await expect(
+    p.locator('#calendar a[title="2024-02-29 · 101개"]'),
+  ).toHaveCount(1);
+  await p.goto("/categories/?star=1");
+  await expect(p.locator("#preview .read")).toBeVisible();
+  await expect(p.locator("#preview .series")).toHaveCount(0);
+});
+test("시점과 접힘 복원 및 천구 정면 투영", async ({ page: p }) => {
+  await p.goto("/categories/ctf-wargame/");
+  await p.locator(".ready").waitFor();
+  await p.locator("[data-action=auto]").click();
+  await p.locator(".cluster:visible").first().click();
+  await sleep(p, 860);
+  await p.locator("[data-action=in]").click();
+  await p.locator(".star:visible").first().click();
+  await sleep(p, 750);
+  const center = await p.locator(".scene").boundingBox();
+  const id = +new URL(p.url()).searchParams.get("star");
+  const title = data().find((x) => x.recordOrder === id).title;
+  const active = p.locator(".star").filter({ visible: true });
+  const pos = await active.evaluateAll(
+    (nodes, title) =>
+      nodes
+        .find((n) => n.title.startsWith(title))
+        .getBoundingClientRect()
+        .toJSON(),
+    title,
+  );
+  expect(
+    Math.abs(pos.x + pos.width / 2 - center.x - center.width / 2),
+  ).toBeLessThan(4);
+  expect(
+    Math.abs(pos.y + pos.height / 2 - center.y - center.height / 2),
+  ).toBeLessThan(4);
+  await p.locator("#preview .read").click();
+  await p.goBack();
+  await expect(p.locator("#preview h3")).toHaveText(title);
+  await expect(p.locator(".cluster[aria-expanded=true]").first()).toBeVisible();
+  await p.reload();
+  await expect(p.locator("#preview h3")).toHaveText(title);
+  expect(await p.evaluate(() => history.state.camera.zoom)).toBeGreaterThan(1);
+});

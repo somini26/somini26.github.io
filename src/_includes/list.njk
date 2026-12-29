@@ -1,0 +1,11 @@
+{% set visiblePosts = collections.posts %}
+{% if activeCategory %}{% set visiblePosts = collections.posts | inCategory(activeCategory) %}{% endif %}
+<div id="records">
+  {% for item in visiblePosts %}
+    <article class="fallback post-card">
+      <b class="result-sequence">{{ loop.revindex | sequenceLabel }}</b>
+      <time datetime="{{ item.date | dateISO }}">{{ item.date | dateISO }}</time>
+      <h3><a href="{{ item.url }}">{{ item.data.title | displayText }}</a></h3>
+    </article>
+  {% else %}<p>아직 공개된 기록이 없습니다.</p>{% endfor %}
+</div>
