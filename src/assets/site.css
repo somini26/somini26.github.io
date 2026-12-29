@@ -403,7 +403,8 @@ b {
   background: #e8e2ff;
 }
 .sky {
-  mask-image: linear-gradient(transparent, black 12% 85%, transparent);
+  opacity: 0.55;
+  mask-image: linear-gradient(transparent, black 21% 80%, transparent);
 }
 .scene,
 .scene canvas {
@@ -1851,9 +1852,6 @@ b {
 }
 [data-theme="light"] .solar {
   background: #e9e4fd;
-}
-[data-theme="light"] .sky {
-  opacity: 0.98;
 }
 .arch .dust {
   left: 20%;

@@ -394,19 +394,6 @@ export function solar(box) {
           scale,
         };
       };
-      for (let i = 0; i < 338; i++) {
-        const x =
-            (((i * 0.618033989) % 1) * w + s.yaw * (13 + (i % 70)) + w * 100) %
-            w,
-          y = ((i * 0.3723685) % 1) * h;
-        halo(
-          c,
-          x,
-          y,
-          i % 13 === 0 ? 2.85 : 1.58,
-          light ? "#7963be" : "#ece7ff",
-        );
-      }
       const items = [];
       points = coords.map(([x, y, r], i) => {
         const z = y / sin(0.255),
