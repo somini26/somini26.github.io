@@ -127,17 +127,20 @@ Coverage를 이해할 때 함께 알아두면 좋은 개념으로 Basic Block과
 
 **Edge**는 Basic Block과 Basic Block 사이의 제어 흐름을 의미합니다.
 
-```text
-        [Block A]
-         /     \
-  [Block B]   [Block C]
-         \     /
-        [Block D]
-```
+![A에서 B 또는 C로 분기한 뒤 B와 C 사이를 서로 오가거나 D로 종료할 수 있는 제어 흐름. 경로 A는 A, B, C, D를 순서대로 실행하고 경로 B는 A, C, B, D를 순서대로 실행한다.](/assets/images/fuzzing-block-edge-coverage.svg)
 
-Block Coverage가 어떤 코드 블록이 실행되었는지를 확인한다면, Edge Coverage는 어떤 블록 사이의 연결이 실행되었는지를 확인합니다.
+Block Coverage는 실행 중 한 번이라도 방문한 Basic Block의 집합을 기준으로 Coverage를 확인합니다. 반면 Edge Coverage는 실제로 이동한 출발 블록과 도착 블록의 쌍, 즉 실행된 Edge의 집합을 기준으로 확인합니다.
 
-같은 코드 블록에 도달하더라도 어떤 경로를 통해 도달했는지에 차이가 있을 수 있기 때문에 Edge Coverage는 퍼징에서 중요한 정보로 활용됩니다.
+위 구조에서 다음과 같은 두 실행 경로를 생각해 볼 수 있습니다.
+
+- 경로 A: A → B → C → D
+- 경로 B: A → C → B → D
+
+두 경로는 모두 A, B, C, D라는 동일한 Basic Block 집합을 실행하므로 Block Coverage만으로는 차이를 구분할 수 없습니다. 하지만 경로 A는 `A → B`, `B → C`, `C → D`를 지나고, 경로 B는 `A → C`, `C → B`, `B → D`를 지나므로 실행된 Edge의 집합은 서로 다릅니다.
+
+이 구조는 B와 C가 서로를 가리키는 순환 구조를 이루고, 각 블록이 조건에 따라 D로 빠져나올 수 있으므로 실제 제어 흐름 그래프에서도 가능합니다. 다만 두 경로가 실제로 실행 가능하려면 각 분기 조건을 만족하는 입력이나 프로그램 상태가 존재해야 합니다.
+
+Edge Coverage가 전체 실행 순서를 그대로 기록하는 Path Coverage는 아니지만, 이 예시처럼 Block Coverage가 같아도 실행된 연결이 다르면 두 실행을 구분할 수 있습니다. 이러한 차이 때문에 Edge Coverage는 퍼징에서 중요한 정보로 활용됩니다.
 
 물론 Coverage가 높다고 해서 모든 오류를 발견했다는 의미는 아닙니다.
 
@@ -161,21 +164,7 @@ Code Coverage와 같은 정보를 Feedback으로 활용하는 퍼저는 새로�
 
 지금까지 알아본 개념을 연결하면 다음과 같은 흐름이 됩니다.
 
-```text
-Seed 및 Corpus 준비
-         ↓
-입력 데이터 선택
-         ↓
-Mutation
-         ↓
-Fuzz Target 실행
-         ↓
-실행 정보 및 오류 확인
-         ↓
-유용한 입력 저장
-         ↓
-저장된 입력을 활용하여 반복
-```
+![Seed와 Corpus에서 입력을 선택하고 변형해 Fuzz Target을 실행한 뒤, 실행 정보와 오류를 확인하여 유용한 입력을 저장하고 다음 반복에 활용하는 흐름](/assets/images/fuzzing-feedback-loop.svg)
 
 입력을 생성하고 테스트하는 과정에서 이전 실행 결과를 활용한다는 것이 Coverage-guided Fuzzing의 중요한 특징입니다.
 
@@ -445,13 +434,13 @@ Crash를 발생시키는 원본 입력에는 실제 오류 발생과 관련 없�
 
 이제 실제로 사용되는 퍼저 중 AFL++, Jackalope, libFuzzer를 살펴보겠습니다.
 
-## AFL++
+### AFL++
 
 AFL++는 American Fuzzy Lop(AFL)을 기반으로 발전한 오픈소스 퍼저입니다.
 
 기존 AFL의 Coverage-guided Fuzzing 방식을 기반으로 다양한 계측 방식과 실행 최적화 기능 등을 제공하고 있습니다.
 
-### 동작 원리
+#### 동작 원리
 
 AFL++는 Corpus에 포함된 입력을 선택하고 변형한 뒤 대상 프로그램을 실행합니다.
 
@@ -459,13 +448,13 @@ AFL++는 Corpus에 포함된 입력을 선택하고 변형한 뒤 대상 프로�
 
 `afl-fuzz`는 실제 퍼징을 수행하는 도구이며, `afl-cc`는 컴파일 과정에서 계측을 적용하는 데 활용할 수 있습니다.
 
-### Forkserver
+#### Forkserver
 
 AFL++에서 사용되는 대표적인 실행 최적화 방식입니다.
 
 대상 프로그램의 초기화 과정 중 적절한 시점에서 프로세스를 복제함으로써 입력마다 전체 초기화 과정을 반복하는 비용을 줄일 수 있습니다.
 
-### Persistent Mode
+#### Persistent Mode
 
 앞에서 살펴본 Persistent Mode도 AFL++에서 활용할 수 있습니다.
 
@@ -473,7 +462,7 @@ AFL++에서 사용되는 대표적인 실행 최적화 방식입니다.
 
 이때 이전 입력의 처리 상태가 다음 입력에 영향을 주지 않도록 주의해야 합니다.
 
-### QEMU Mode와 FRIDA Mode
+#### QEMU Mode와 FRIDA Mode
 
 소스 코드가 없는 프로그램에서는 일반적인 컴파일 기반 계측을 적용하기 어렵습니다.
 
@@ -483,7 +472,7 @@ QEMU Mode는 동적 바이너리 변환을 기반으로 실행 정보를 수집�
 
 대상 프로그램과 지원 환경에 따라 소스 코드가 없는 바이너리에서도 Coverage-guided Fuzzing을 수행할 수 있습니다.
 
-### CmpLog
+#### CmpLog
 
 프로그램에는 특정 문자열이나 값이 일치해야 실행되는 코드가 존재합니다.
 
@@ -491,7 +480,7 @@ QEMU Mode는 동적 바이너리 변환을 기반으로 실행 정보를 수집�
 
 CmpLog는 비교 연산에서 사용되는 값의 정보를 활용하여 이러한 조건을 만족하는 입력의 탐색을 돕는 기능입니다.
 
-### AFL++ 사용 예시
+#### AFL++ 사용 예시
 
 AFL++의 사용 과정을 이해하기 위해 간단한 테스트 프로그램을 살펴보겠습니다.
 
@@ -546,7 +535,7 @@ afl-fuzz -i seeds -o findings -- ./target
 
 단, 최소화 이후에도 동일한 오류가 재현되는지 직접 확인해야 합니다.
 
-### AFL++의 특징
+#### AFL++의 특징
 
 AFL++는 여러 계측 방식과 실행 최적화 기능을 제공해 다양한 프로그램을 대상으로 퍼징을 진행할 수 있습니다.
 
@@ -554,7 +543,7 @@ AFL++는 여러 계측 방식과 실행 최적화 기능을 제공해 다양한 
 
 앞으로 Fuzzing-101 실습을 진행하면서 이번에 알아본 기능들이 실제로 어떻게 활용되는지 확인해 보고 싶습니다.
 
-## Jackalope
+### Jackalope
 
 Jackalope는 Google Project Zero에서 공개한 Coverage-guided Fuzzer입니다.
 
@@ -562,7 +551,7 @@ Jackalope는 Google Project Zero에서 공개한 Coverage-guided Fuzzer입니다
 
 다만 실제 사용 가능 여부는 대상의 아키텍처와 실행 환경도 함께 고려해야 합니다.
 
-### TinyInst
+#### TinyInst
 
 Jackalope는 기본적인 바이너리 계측에 TinyInst를 활용합니다.
 
@@ -570,7 +559,7 @@ TinyInst는 바이너리의 실행 정보를 얻기 위한 경량 동적 계측 
 
 이를 통해 소스 코드가 공개되지 않은 프로그램에서도 Coverage 정보를 수집하고 퍼징에 활용할 수 있습니다.
 
-### Mutator와 Sample Delivery
+#### Mutator와 Sample Delivery
 
 Mutator는 기존 입력을 변형하여 새로운 테스트 입력을 생성하는 구성 요소입니다.
 
@@ -578,7 +567,7 @@ Sample Delivery는 생성한 입력을 대상 프로그램에 전달하는 방�
 
 Jackalope는 파일이나 공유 메모리 등의 입력 전달 방식을 제공하며, 필요한 경우 대상의 특성에 맞게 구성 요소를 변경할 수 있습니다.
 
-### Jackalope의 특징
+#### Jackalope의 특징
 
 Jackalope의 특징 중 하나는 입력 변형, 데이터 전달, 계측 등의 구성 요소를 사용자 정의할 수 있도록 설계되어 있다는 것입니다.
 
@@ -586,13 +575,13 @@ Jackalope의 특징 중 하나는 입력 변형, 데이터 전달, 계측 등의
 
 반면 대상 바이너리의 구조와 실행 환경을 이해해야 하며, 필요한 경우 계측 영역이나 입력 전달 방식을 별도로 설정해야 합니다.
 
-## libFuzzer
+### libFuzzer
 
 libFuzzer는 LLVM에서 제공하는 In-process 방식의 Coverage-guided Fuzzing Engine입니다.
 
 일반적인 libFuzzer 사용 방식에서는 퍼저와 대상 코드가 동일한 프로세스 안에서 실행됩니다.
 
-### LLVMFuzzerTestOneInput
+#### LLVMFuzzerTestOneInput
 
 libFuzzer에서 핵심적으로 등장하는 함수가 `LLVMFuzzerTestOneInput`입니다.
 
@@ -633,7 +622,7 @@ libFuzzer는 생성한 입력을 `LLVMFuzzerTestOneInput`에 전달하고, 해�
 
 위 코드는 Harness의 기본 구조를 이해하기 위한 예시이며, 실제 오류를 탐지하기 위한 프로그램은 아닙니다.
 
-### SanitizerCoverage
+#### SanitizerCoverage
 
 libFuzzer는 LLVM의 SanitizerCoverage 계측을 활용하여 대상 코드의 실행 정보를 수집합니다.
 
@@ -641,7 +630,7 @@ libFuzzer는 LLVM의 SanitizerCoverage 계측을 활용하여 대상 코드의 �
 
 또한 ASan이나 UBSan 등의 Sanitizer와 함께 활용하여 프로그램의 오류를 탐지할 수 있습니다.
 
-### libFuzzer의 특징
+#### libFuzzer의 특징
 
 libFuzzer는 동일한 프로세스에서 대상 함수를 반복적으로 호출하기 때문에 특정 라이브러리나 함수 단위의 퍼징에 적합합니다.
 

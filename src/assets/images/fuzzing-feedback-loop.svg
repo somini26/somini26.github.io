@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="600" viewBox="0 0 720 600" role="img" aria-labelledby="title desc">
+  <title id="title">Coverage-guided Fuzzing의 Feedback 흐름</title>
+  <desc id="desc">Seed와 Corpus에서 입력을 선택하고 Mutation한 뒤 Fuzz Target을 실행한다. 실행 정보와 오류를 확인하여 유용한 입력을 저장하고, 저장한 입력을 다음 입력 선택에 다시 활용한다.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="720" y2="600" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#21102d"/>
+      <stop offset="1" stop-color="#16091f"/>
+    </linearGradient>
+    <linearGradient id="node" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#48225f"/>
+      <stop offset="1" stop-color="#30163f"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M1 1l8 4-8 4z" fill="#c77bff"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="718" height="598" rx="22" fill="url(#background)" stroke="#6b3f82" stroke-width="2"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle">
+    <text x="360" y="48" fill="#fbf7ff" font-size="25" font-weight="700">Coverage-guided Fuzzing</text>
+    <text x="360" y="77" fill="#c9afd9" font-size="16">실행 결과를 다음 입력 선택에 활용하는 Feedback 흐름</text>
+  </g>
+
+  <g fill="none" stroke="#c77bff" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)" filter="url(#glow)">
+    <path d="M285 145H435"/>
+    <path d="M540 185V238"/>
+    <path d="M540 318V371"/>
+    <path d="M435 411H285"/>
+    <path d="M180 371V318"/>
+    <path d="M285 278C350 278 350 185 435 165"/>
+  </g>
+
+  <g fill="url(#node)" stroke="#d594ff" stroke-width="2">
+    <rect x="75" y="105" width="210" height="80" rx="13"/>
+    <rect x="435" y="105" width="210" height="80" rx="13"/>
+    <rect x="435" y="238" width="210" height="80" rx="13"/>
+    <rect x="435" y="371" width="210" height="80" rx="13"/>
+    <rect x="75" y="371" width="210" height="80" rx="13"/>
+    <rect x="75" y="238" width="210" height="80" rx="13"/>
+  </g>
+  <g fill="#fbf7ff" font-family="Arial, sans-serif" font-size="20" font-weight="700" text-anchor="middle">
+    <text x="180" y="137"><tspan x="180" dy="0">Seed 및</tspan><tspan x="180" dy="26">Corpus 준비</tspan></text>
+    <text x="540" y="153">입력 데이터 선택</text>
+    <text x="540" y="286">Mutation</text>
+    <text x="540" y="419">Fuzz Target 실행</text>
+    <text x="180" y="403"><tspan x="180" dy="0">실행 정보 및</tspan><tspan x="180" dy="26">오류 확인</tspan></text>
+    <text x="180" y="286">유용한 입력 저장</text>
+  </g>
+
+  <g font-family="Arial, sans-serif" text-anchor="middle">
+    <rect x="236" y="486" width="248" height="52" rx="26" fill="#351944" stroke="#8c5aa5"/>
+    <text x="360" y="519" fill="#d594ff" font-size="17" font-weight="700">새로운 Coverage → 다음 반복</text>
+  </g>
+</svg>

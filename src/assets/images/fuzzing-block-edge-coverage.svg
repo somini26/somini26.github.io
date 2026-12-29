@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="650" viewBox="0 0 720 650" role="img" aria-labelledby="title desc">
+  <title id="title">Basic Block과 Edge Coverage 비교를 위한 제어 흐름</title>
+  <desc id="desc">A에서 B 또는 C로 분기하고, B와 C가 서로 연결되며, 두 블록 모두 D로 종료될 수 있다. 경로 A는 A, B, C, D 순서이고 경로 B는 A, C, B, D 순서이다.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="720" y2="650" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#21102d"/>
+      <stop offset="1" stop-color="#16091f"/>
+    </linearGradient>
+    <linearGradient id="node" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#48225f"/>
+      <stop offset="1" stop-color="#30163f"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M1 1l8 4-8 4z" fill="#c77bff"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="718" height="648" rx="22" fill="url(#background)" stroke="#6b3f82" stroke-width="2"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle">
+    <text x="360" y="47" fill="#fbf7ff" font-size="25" font-weight="700">Basic Block과 Edge</text>
+    <text x="360" y="76" fill="#c9afd9" font-size="16">화살표 하나가 Basic Block 사이의 Edge를 나타냅니다.</text>
+  </g>
+
+  <g fill="none" stroke="#c77bff" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)" filter="url(#glow)">
+    <path d="M322 168L229 246"/>
+    <path d="M398 168L491 246"/>
+    <path d="M229 326L322 404"/>
+    <path d="M491 326L398 404"/>
+    <path d="M270 265C330 225 390 225 450 265"/>
+    <path d="M450 307C390 347 330 347 270 307"/>
+  </g>
+
+  <g fill="url(#node)" stroke="#d594ff" stroke-width="2">
+    <rect x="300" y="104" width="120" height="64" rx="13"/>
+    <rect x="150" y="246" width="120" height="80" rx="13"/>
+    <rect x="450" y="246" width="120" height="80" rx="13"/>
+    <rect x="300" y="404" width="120" height="64" rx="13"/>
+  </g>
+  <g fill="#fbf7ff" font-family="Arial, sans-serif" font-size="22" font-weight="700" text-anchor="middle">
+    <text x="360" y="144">Block A</text>
+    <text x="210" y="294">Block B</text>
+    <text x="510" y="294">Block C</text>
+    <text x="360" y="444">Block D</text>
+  </g>
+
+  <g font-family="Arial, sans-serif">
+    <rect x="54" y="512" width="612" height="54" rx="12" fill="#2b1538" stroke="#8c5aa5"/>
+    <rect x="54" y="579" width="612" height="54" rx="12" fill="#2b1538" stroke="#8c5aa5"/>
+    <text x="82" y="546" fill="#d594ff" font-size="18" font-weight="700">경로 A</text>
+    <text x="187" y="546" fill="#fbf7ff" font-size="20">A → B → C → D</text>
+    <text x="82" y="613" fill="#d594ff" font-size="18" font-weight="700">경로 B</text>
+    <text x="187" y="613" fill="#fbf7ff" font-size="20">A → C → B → D</text>
+  </g>
+</svg>
