@@ -573,7 +573,7 @@ export function solar(box) {
     },
   };
 }
-export function flight(motion, enabled) {
+export function flight(motion) {
   const intro = document.querySelector(".intro"),
     c = intro.querySelector("canvas").getContext("2d");
   const key = "somani-intro-seen-archive-v2";
@@ -597,7 +597,7 @@ export function flight(motion, enabled) {
     );
   }
   function start() {
-    if (motion.matches && !enabled()) return;
+    if (motion.matches) return;
     end();
     const t = performance.now(),
       w = (c.canvas.width = innerWidth),

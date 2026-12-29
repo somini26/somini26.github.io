@@ -338,7 +338,7 @@ test("조작 막대 없이 회전하고 선택과 해제에 맞춰 정지·재�
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(route);
-    await expect(scene).toHaveAttribute("data-rotating", "false");
+    await expect(scene).toHaveAttribute("data-rotating", "true");
     await page.emulateMedia({ reducedMotion: "no-preference" });
   }
 });
@@ -434,7 +434,7 @@ test("이전 인트로 기록과 정지된 카메라가 있어도 새 모션을 
     const scene = page.locator(".scene.ready");
     await expect(scene).toHaveAttribute("data-rotating", "true");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect(scene).toHaveAttribute("data-rotating", "false");
+    await expect(scene).toHaveAttribute("data-rotating", "true");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await expect(scene).toHaveAttribute("data-rotating", "true");
     const assets = await page.evaluate(() =>
@@ -485,14 +485,22 @@ test("작은 별자리의 두 별은 선택 전후 모두 보이고 각각 해�
     await page.mouse.move(0, 0);
   }
 });
-test("동작 줄이기 환경에서도 직접 회전을 켜고 끌 수 있다", async ({ page }) => {
+test("기본 주소에서 이전 설정 없이 회전하고 이전 정지 설정도 무시한다", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await page.getByText("자동 회전 켜기").click();
-  await expect(page.locator(".scene")).toHaveAttribute("data-rotating", "true");
-  await page.goto("/categories/bug-bounty/");
-  await page.getByText("회전 멈추기").click();
-  await expect(page.locator(".scene")).toHaveAttribute("data-rotating", "false");
+  for (const path of ["/", "/categories/", "/categories/bug-bounty/", "/"]) {
+    await page.goto(path);
+    const scene = page.locator(".scene.ready");
+    await expect(scene).toHaveAttribute("data-rotating", "true");
+    await expect(page.locator(".motion-choice")).toHaveCount(0);
+    const position = () => scene.locator(".planet, .star").evaluateAll(nodes =>
+      nodes.map(n => n.style.transform).join()
+    );
+    const before = await position();
+    await expect.poll(position).not.toBe(before);
+    await scene.press("Space");
+    await expect(scene).toHaveAttribute("data-rotating", "false");
+    await page.evaluate(() => localStorage.setItem("somani-motion", "off"));
+  }
 });
 test("전체 천구는 카테고리별로 연결하고 중복 글은 한 번만 표시한다", async ({page}) => {
   await page.goto("/categories/");

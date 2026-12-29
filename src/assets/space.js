@@ -12,11 +12,11 @@ export function space(select) {
     yaw: 0,
     pitch: select ? 0 : 0.255,
     zoom: 1,
-    auto: !reduced,
+    auto: true,
     time: 0,
     opened: [],
   };
-  let state = { ...initial, ...history.state?.camera },
+  let state = { ...initial, ...history.state?.camera, auto: true },
     w,
     h,
     dx = 0,
@@ -31,40 +31,16 @@ export function space(select) {
     released = 0,
     dirty = true;
   let focusing = false, bounded = false, direction = 1;
-  const optIn = document.createElement("button");
-  optIn.className = "motion-choice";
-  optIn.type = "button";
-  box.after(optIn);
+  // Restore the camera angle, but keep a keyboard pause local to this visit.
   function toggleMotion() {
     state.auto = !state.auto;
-    state.paused = !state.auto;
-    if (reduced) {
-      try {
-        localStorage.setItem("somani-motion", state.auto ? "on" : "off");
-      } catch {}
-    }
     update();
-    save();
   }
-  optIn.onclick = toggleMotion;
-  // Old snapshots could persist an OS preference as a manual pause.
-  const syncMotion = () => {
+  motion.addEventListener("change", () => {
     reduced = motion.matches;
-    initial.auto = !reduced;
-    state.auto = !reduced && !state.paused;
-    try {
-      if (reduced) state.auto = localStorage.getItem("somani-motion") === "on";
-      else localStorage.removeItem("somani-motion");
-    } catch {}
     dx = dy = 0;
-    update();
-  };
-  if (new URLSearchParams(location.search).get("motion") === "on") {
-    state.paused = false;
-    try { localStorage.setItem("somani-motion", "on"); } catch {}
-  }
-  syncMotion();
-  motion.addEventListener("change", syncMotion);
+    dirty = true;
+  });
   const scene = select ? sphere(box, select) : solar(box);
   const pointers = new Map();
   const current = () => structuredClone(state);
@@ -72,8 +48,6 @@ export function space(select) {
     history.replaceState({ ...history.state, camera: current() }, "");
   }
   function update() {
-    optIn.hidden = focusing || (!reduced && state.auto);
-    optIn.textContent = state.auto ? "회전 멈추기" : "자동 회전 켜기";
     box.dataset.rotating = String(state.auto && !focusing);
     dirty = true;
   }
@@ -325,7 +299,7 @@ export function space(select) {
   box.classList.add("ready");
   draw(performance.now());
   if (!select) {
-    flight(motion, () => state.auto);
+    flight(motion);
     return;
   }
   return {
