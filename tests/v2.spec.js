@@ -348,3 +348,50 @@ test("조작 막대 없이 회전하고 선택과 해제에 맞춰 정지·재�
     await page.emulateMedia({ reducedMotion: "no-preference" });
   }
 });
+
+test("본문 복귀 후 천구와 미리보기가 겹치지 않는다", async ({
+  page,
+  isMobile,
+}) => {
+  const sizes = isMobile
+    ? [
+        [320, 568],
+        [390, 844],
+        [430, 932],
+      ]
+    : [[1344, 840]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    for (const theme of ["dark", "light"]) {
+      await page.goto("/categories/blog-docs/?star=28");
+      await page.evaluate((t) => {
+        localStorage.setItem("somani-theme", t);
+        document.documentElement.dataset.theme = t;
+      }, theme);
+      const preview = page.locator("#preview.chosen");
+      const title = await preview.locator("h3").innerText();
+      await preview.locator(".read").click();
+      await expect(page.locator(".article-header h1")).toHaveText(title);
+      await page.locator(".article-back").click();
+      await expect(preview.locator("h3")).toHaveText(title);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.locator(".scene.ready")).toHaveAttribute(
+        "data-rotating",
+        "false",
+      );
+      const scope = await page.locator(".scope").boundingBox();
+      const panel = await preview.boundingBox();
+      if (!isMobile) {
+        expect(panel.x).toBeGreaterThanOrEqual(scope.x + scope.width - 1);
+        continue;
+      }
+      expect(panel.y).toBeGreaterThanOrEqual(scope.y + scope.height + 10);
+      expect(panel.x + panel.width).toBeLessThanOrEqual(width);
+      await expect(preview.locator(".read")).toBeInViewport();
+      await preview.locator("#fold").tap();
+      await expect(preview.locator("h3")).toBeHidden();
+      await preview.locator("#fold").tap();
+      await expect(preview.locator("h3")).toBeVisible();
+    }
+  }
+});
