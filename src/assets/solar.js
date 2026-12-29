@@ -427,7 +427,7 @@ export function solar(box) {
         if (s.time < previous) phases[i] = 0;
         if (hover === i)
           phases[i] +=
-            (s.time - previous) * (0.000008 + 0.000012 * (1 + i * 0.14));
+            (s.time - previous) * (0.000018 + 0.000012 * (1 + i * 0.14));
         const angle =
           Math.atan2(z, x) +
           s.yaw +
@@ -573,10 +573,10 @@ export function solar(box) {
     },
   };
 }
-export function flight(reduced) {
+export function flight(motion) {
   const intro = document.querySelector(".intro"),
     c = intro.querySelector("canvas").getContext("2d");
-  const key = "somani-intro-seen-orbital-atlas-v20261125";
+  const key = "somani-intro-seen-archive-v2";
   let seen = false,
     raf,
     timer,
@@ -597,7 +597,7 @@ export function flight(reduced) {
     );
   }
   function start() {
-    if (reduced) return;
+    if (motion.matches) return;
     end();
     const t = performance.now(),
       w = (c.canvas.width = innerWidth),
@@ -656,6 +656,7 @@ export function flight(reduced) {
     true,
   );
   addEventListener("pagehide", end);
+  motion.addEventListener("change", end);
   document.querySelector(".scene").addEventListener("keydown", (e) => {
     if (
       e.target === e.currentTarget &&

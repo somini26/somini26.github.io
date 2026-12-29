@@ -6,7 +6,8 @@ export function space(select) {
     canvas = box.querySelector("canvas"),
     ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const motion = matchMedia("(prefers-reduced-motion:reduce)");
+  let reduced = motion.matches;
   const initial = {
     yaw: 0,
     pitch: select ? 0 : 0.255,
@@ -30,7 +31,16 @@ export function space(select) {
     released = 0,
     dirty = true;
   let focusing = false;
-  if (reduced) state.auto = false;
+  // Old snapshots could persist an OS preference as a manual pause.
+  const syncMotion = () => {
+    reduced = motion.matches;
+    initial.auto = !reduced;
+    state.auto = !reduced && !state.paused;
+    dx = dy = 0;
+    update();
+  };
+  syncMotion();
+  motion.addEventListener("change", syncMotion);
   const scene = select ? sphere(box, select) : solar(box);
   const pointers = new Map();
   const current = () => structuredClone(state);
@@ -143,8 +153,8 @@ export function space(select) {
       dx = dy = 0;
   };
   box.addEventListener("pointermove", (e) => (scene.moveTime = e.timeStamp));
-  box.onpointercancel = (e) => {
-    pointers.delete(e.pointerId);
+  box.onlostpointercapture = box.onpointercancel = (e) => {
+    if (!pointers.delete(e.pointerId)) return;
     dx = dy = 0;
     drag = true;
   };
@@ -160,6 +170,7 @@ export function space(select) {
     else if (key === "0") reset();
     else if (key === " " && e.target === box && !e.repeat) {
       state.auto = !state.auto;
+      state.paused = !state.auto;
       update();
     } else if (key === "Enter" && e.target === box)
       box.querySelector("button:not([hidden]),a")?.click();
@@ -210,7 +221,7 @@ export function space(select) {
       }
       if (state.auto && !focusing) {
         state.time += dt;
-        state.yaw += dt * (select ? 0.000043 : 0.000008);
+        state.yaw += dt * (select ? 0.000065 : 0.000018);
         dirty = true;
       }
     }
@@ -235,7 +246,16 @@ export function space(select) {
     attributes: true,
     attributeFilter: ["data-theme"],
   });
-  document.addEventListener("visibilitychange", run);
+  function releasePointers() {
+    pointers.clear();
+    dx = dy = 0;
+    drag = false;
+  }
+  window.addEventListener("blur", releasePointers);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releasePointers();
+    run();
+  });
   addEventListener("pageswap", save);
   // Persist only after an interaction. Camera frames never append history entries.
   let saveTimer;
@@ -276,7 +296,7 @@ export function space(select) {
   box.classList.add("ready");
   draw(performance.now());
   if (!select) {
-    flight(reduced);
+    flight(motion);
     return;
   }
   return {

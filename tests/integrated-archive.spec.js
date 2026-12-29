@@ -5,7 +5,7 @@ import path from "node:path";
 
 const reviewDirectory = path.resolve("test-results/orbital-atlas-review");
 fs.mkdirSync(reviewDirectory, { recursive: true });
-const introKey = "somani-intro-seen-orbital-atlas-v20261125";
+const introKey = "somani-intro-seen-archive-v2";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript((key) => sessionStorage.setItem(key, "1"), introKey);

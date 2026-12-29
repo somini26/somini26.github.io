@@ -314,7 +314,7 @@ test("조작 막대 없이 회전하고 선택과 해제에 맞춰 정지·재�
   page,
 }) => {
   await page.addInitScript(() =>
-    sessionStorage.setItem("somani-intro-seen-orbital-atlas-v20261125", "1"),
+    sessionStorage.setItem("somani-intro-seen-archive-v2", "1"),
   );
   for (const route of ["/", "/categories/"]) {
     await page.goto(route);
@@ -436,4 +436,38 @@ test("성장 재생 중 선택한 글에서 돌아오면 새 별이 선택된다
     "data-rotating",
     "false",
   );
+});
+
+test("이전 인트로 기록과 정지된 카메라가 있어도 새 모션을 시작한다", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("somani-intro-seen-orbital-atlas-v20261125", "1");
+    history.replaceState({ camera: { auto: false } }, "");
+  });
+  await page.goto("/");
+  await expect(page.locator(".intro")).toBeVisible();
+  await page.keyboard.press("Escape");
+  for (const path of ["/", "/categories/"]) {
+    await page.goto(path);
+    const scene = page.locator(".scene.ready");
+    await expect(scene).toHaveAttribute("data-rotating", "true");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(scene).toHaveAttribute("data-rotating", "false");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(scene).toHaveAttribute("data-rotating", "true");
+    const assets = await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .map((e) => new URL(e.name))
+        .filter(
+          (u) =>
+            u.pathname.startsWith("/assets/") && /\.(js|css)$/.test(u.pathname),
+        )
+        .map((u) => u.searchParams.get("v")),
+    );
+    expect(assets.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(assets).size).toBe(1);
+    expect(assets[0]).toMatch(/^[a-f0-9]{16}$/);
+  }
 });

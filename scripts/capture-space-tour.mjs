@@ -31,7 +31,7 @@ try {
     recordVideo: { dir: temporaryDirectory, size: { width: 1280, height: 720 } },
   });
   const page = await context.newPage();
-  await page.addInitScript(() => sessionStorage.removeItem("somani-intro-seen-orbital-atlas-v20261125"));
+  await page.addInitScript(() => sessionStorage.removeItem("somani-intro-seen-archive-v2"));
   await page.goto("http://127.0.0.1:8080/?intro=1");
   await page.waitForTimeout(1500);
   await page.locator(".atlas-destination").first().hover();

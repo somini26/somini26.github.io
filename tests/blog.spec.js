@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
-    sessionStorage.setItem("somani-intro-seen-orbital-atlas-v20261125", "1"),
+    sessionStorage.setItem("somani-intro-seen-archive-v2", "1"),
   );
 });
 

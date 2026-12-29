@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import MarkdownIt from "markdown-it";
 import anchor from "markdown-it-anchor";
@@ -37,6 +38,18 @@ const comparePostsAscending = (a, b) =>
 export default function (config) {
   config.setNunjucksEnvironmentOptions({ autoescape: true });
   config.addPassthroughCopy("src/assets");
+  // Every entry point and its ES module dependencies share one cache key.
+  let version;
+  config.on("eleventy.before", () => {
+    const hash = createHash("sha256");
+    for (const file of fs.readdirSync("src/assets").sort()) {
+      if (/\.(js|css)$/.test(file)) {
+        hash.update(file).update(fs.readFileSync("src/assets/" + file));
+      }
+    }
+    version = hash.digest("hex").slice(0, 16);
+  });
+  config.addFilter("assetUrl", (file) => "/assets/" + file + "?v=" + version);
   config.addPassthroughCopy({ "src/robots.txt": "robots.txt" });
   config.addPassthroughCopy({ "src/.nojekyll": ".nojekyll" });
   config.addPassthroughCopy({ "src/favicon.ico": "favicon.ico" });

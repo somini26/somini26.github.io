@@ -43,15 +43,23 @@
   <link rel="alternate" type="application/rss+xml" title="{{ site.name }} RSS" href="/feed.xml">
   <link rel="preload" href="/assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/SpaceGroteskVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <script type="importmap">
+    {"imports":{
+      "/assets/relations.js":"{{ 'relations.js' | assetUrl }}",
+      "/assets/space.js":"{{ 'space.js' | assetUrl }}",
+      "/assets/solar.js":"{{ 'solar.js' | assetUrl }}",
+      "/assets/sphere.js":"{{ 'sphere.js' | assetUrl }}"
+    }}
+  </script>
   {% if page.url == '/' %}
     <link rel="preload" href="/assets/dust.webp" as="image">
     <link rel="preload" href="/assets/sky.webp" as="image">
-    <link rel="modulepreload" href="/assets/space.js">
+    <link rel="modulepreload" href="{{ 'space.js' | assetUrl }}">
   {% endif %}
-  <link rel="stylesheet" href="/assets/site.css">
-  <script src="/assets/theme.js"></script>
-  <script src="/assets/app.js" defer></script>
-  <script type="module" src="/assets/library.js"></script>
+  <link rel="stylesheet" href="{{ 'site.css' | assetUrl }}">
+  <script src="{{ 'theme.js' | assetUrl }}"></script>
+  <script src="{{ 'app.js' | assetUrl }}" defer></script>
+  <script type="module" src="{{ 'library.js' | assetUrl }}"></script>
 </head>
 {% set room = 'home' %}
 {% if page.url and '/categories/' in page.url %}{% set room = 'categories' %}{% endif %}
