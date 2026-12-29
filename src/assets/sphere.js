@@ -98,7 +98,9 @@ export function sphere(box, select) {
     view = s;
     const x = w * 0.5,
       y = h * 0.502,
-      r = Math.min(h * 0.442, w * 0.408) * s.zoom;
+      r =
+        Math.max(1, Math.min(h * 0.442, w * 0.408, h / 2 - 31, w / 2 - 43)) *
+        s.zoom;
     const ink = light ? "#332050" : "#ede5ff",
       line = light ? "#ffffff78" : "#d6b8ff62";
     const project = ({ lon, lat }) => {

@@ -395,3 +395,45 @@ test("본문 복귀 후 천구와 미리보기가 겹치지 않는다", async ({
     }
   }
 });
+
+test("성장 재생 중 선택한 글에서 돌아오면 새 별이 선택된다", async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/categories/blog-docs/?star=28");
+  const play = page.locator("#play");
+  const preview = page.locator("#preview h3");
+  await expect(preview).toContainText("ERC-1967");
+  await play.click();
+  await expect(page.locator("#stop")).toBeVisible();
+  const scene = await page.locator(".scope .scene").boundingBox();
+  const controls = await page.locator(".transport").boundingBox();
+  expect(controls.y).toBeGreaterThanOrEqual(scene.y + scene.height - 0.5);
+  await expect
+    .poll(() => page.locator("#records .row").count())
+    .toBeGreaterThanOrEqual(4);
+  await play.click();
+  await expect(play).toContainText("재개");
+  const star = page.locator(".star:visible").first();
+  const title = (await star.getAttribute("title")).replace(
+    / · \d{4}-\d{2}-\d{2}$/,
+    "",
+  );
+  await star.press("Enter");
+  await expect(preview).toHaveText(title);
+  await expect(page.locator("#year")).toBeEnabled();
+  await expect(page.locator("#stop")).toBeHidden();
+  const selected = page.url();
+  expect(new URL(selected).searchParams.get("star")).toMatch(/^\d+$/);
+  expect(selected).not.toContain("star=28");
+  await page.locator("#preview .read").click();
+  await expect(page.locator(".article-header h1")).toHaveText(title);
+  await page.locator(".article-back").click();
+  await expect(page).toHaveURL(selected);
+  await expect(preview).toHaveText(title);
+  await expect(page.locator(".scene")).toHaveAttribute(
+    "data-rotating",
+    "false",
+  );
+});

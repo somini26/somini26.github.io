@@ -306,7 +306,7 @@ async function scope(posts, years) {
     index = 0,
     saved,
     playing = false;
-  function load(id) {
+  function load(id, instant = true) {
     list = numbered(subset.filter((p) => p.date.startsWith(year.value)));
     rows(list);
     if (!list.length)
@@ -330,7 +330,7 @@ async function scope(posts, years) {
     globe.set(group(list));
     select(
       list.find((p) => p.id === +id),
-      true,
+      instant,
     );
     for (const a of all(".filters a"))
       a.setAttribute(
@@ -339,6 +339,12 @@ async function scope(posts, years) {
       );
   }
   function select(p, initial = false) {
+    if (playing && p) {
+      // A deliberate selection supersedes the pre-playback selection.
+      stopPlayback();
+      load(p.id, false);
+      return;
+    }
     selected = p;
     const url = new URL(location.href);
     if (!playing) {
@@ -401,7 +407,7 @@ async function scope(posts, years) {
   };
   addEventListener("popstate", () => {
     const q = new URLSearchParams(location.search);
-    if (playing) finish();
+    if (playing) stopPlayback();
     year.value = q.get("year") || "";
     if (history.state?.camera) globe.restore(history.state.camera);
     load(q.get("star"));
@@ -409,7 +415,7 @@ async function scope(posts, years) {
   load(params.get("star"));
   const play = $("#play"),
     stamp = $("#stamp");
-  function finish() {
+  function stopPlayback() {
     clearInterval(timer);
     timer = null;
     index = 0;
@@ -418,8 +424,12 @@ async function scope(posts, years) {
     year.disabled = false;
     play.textContent = "▷　성장 과정 재생";
     stamp.textContent = "";
+  }
+  function finish() {
+    stopPlayback();
     load(saved.id);
     globe.restore(saved.view);
+    globe.save();
   }
   function tick() {
     if (index >= list.length) {

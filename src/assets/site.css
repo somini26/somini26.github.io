@@ -1528,7 +1528,12 @@ b {
     white-space: nowrap;
   }
   .scope {
-    height: min(60svh, calc(100vw + 42px));
+    height: auto;
+  }
+  .scope .scene {
+    position: relative;
+    inset: auto;
+    height: max(240px, min(calc(60svh - 44px), calc(100vw - 2px)));
   }
   #preview {
     min-height: 0;
@@ -1582,6 +1587,9 @@ b {
     padding: 5px 0;
   }
   .transport {
+    position: static;
+    min-height: 44px;
+    padding-block: 5px;
     font-size: 13px;
     flex-wrap: wrap;
   }
@@ -1799,11 +1807,12 @@ b {
   .transport {
     gap: 3px;
   }
-  #stamp {
-    display: none;
-  }
-  .transport #stamp:not(:last-child):has(+ button:not([hidden])) {
-    display: block;
+  .transport #stamp {
+    order: -1;
+    flex-basis: 100%;
+    padding: 0;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
   }
   .profile a {
     font-size: 14px;
