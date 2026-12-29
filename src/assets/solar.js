@@ -346,7 +346,7 @@ export function solar(box) {
   const coords = [
     [-362, -49, 23],
     [106, -30, 14],
-    [324, 11, 25],
+    [-310, 22, 25],
     [554, 70, 34],
     [-430, 150, 29],
     [294, 209, 31],
@@ -427,11 +427,11 @@ export function solar(box) {
         if (s.time < previous) phases[i] = 0;
         if (hover === i)
           phases[i] +=
-            (s.time - previous) * (0.000018 + 0.000012 * (1 + i * 0.14));
+            (s.time - previous) * (0.000035 + 0.000021 * (1 + i * 0.14));
         const angle =
           Math.atan2(z, x) +
           s.yaw +
-          s.time * 0.000012 * (1 + i * 0.14) -
+          s.time * 0.000021 * (1 + i * 0.14) -
           phases[i];
         const p = project(radius, angle);
         p.r = Math.max(mobile ? 10 + i : 12, r * k ** 0.75);
@@ -467,7 +467,7 @@ export function solar(box) {
           rock: i,
         });
       }
-      const path = project(670, 1.67 - s.time * 0.000052 + s.yaw);
+      const path = project(670, 1.67 - s.time * 0.000096 + s.yaw);
       if (!mobile) items.push({ ...path, i: 8 });
       for (const p of items.sort((a, b) => a.z - b.z)) {
         if (p.i === 8)
@@ -476,7 +476,7 @@ export function solar(box) {
             p.x,
             p.y,
             Math.max(0.55, k),
-            -0.26 * cos(1.65 - s.time * 0.000052 + s.yaw),
+            -0.26 * cos(1.65 - s.time * 0.000096 + s.yaw),
           );
         else if (p.i === 7) {
           c.save();
@@ -573,7 +573,7 @@ export function solar(box) {
     },
   };
 }
-export function flight(motion) {
+export function flight(motion, enabled) {
   const intro = document.querySelector(".intro"),
     c = intro.querySelector("canvas").getContext("2d");
   const key = "somani-intro-seen-archive-v2";
@@ -597,7 +597,7 @@ export function flight(motion) {
     );
   }
   function start() {
-    if (motion.matches) return;
+    if (motion.matches && !enabled()) return;
     end();
     const t = performance.now(),
       w = (c.canvas.width = innerWidth),

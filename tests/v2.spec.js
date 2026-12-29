@@ -107,7 +107,7 @@ test("3D 드래그, 감속, 휠, 키보드, 터치", async ({ page: p, isMobile 
     await expect(scene).toHaveAttribute("data-rotating", "true");
   }
 });
-test("별 선택, 글 읽기, 돌아오기, 연도 및 성장 과정", async ({
+test("별 선택, 글 읽기, 돌아오기, 묶음 펼치기", async ({
   page: p,
   isMobile,
 }) => {
@@ -134,13 +134,7 @@ test("별 선택, 글 읽기, 돌아오기, 연도 및 성장 과정", async ({
   await expect(p.locator("#preview h3")).toHaveText(title);
   expect(p.url()).toBe(url);
   await p.keyboard.press("Escape");
-  await p.locator("#year").selectOption({ index: 1 });
-  await p.locator("#play").click();
-  await p.locator("#play").click();
-  await expect(p.locator("#play")).toContainText("재개");
-  await p.locator("#play").click();
-  await p.locator("#restart").click();
-  await p.locator("#stop").click();
+  await expect(p.locator(".transport, #year, #play")).toHaveCount(0);
   await p.goto("/categories/ctf-wargame/");
   const cluster = p.locator(".cluster:visible").first();
   {
@@ -396,34 +390,21 @@ test("본문 복귀 후 천구와 미리보기가 겹치지 않는다", async ({
   }
 });
 
-test("성장 재생 중 선택한 글에서 돌아오면 새 별이 선택된다", async ({
+test("선택을 바꾼 후 글에서 돌아오면 새 별이 선택된다", async ({
   page,
   isMobile,
 }) => {
   if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/categories/blog-docs/?star=28");
-  const play = page.locator("#play");
   const preview = page.locator("#preview h3");
   await expect(preview).toContainText("ERC-1967");
-  await play.click();
-  await expect(page.locator("#stop")).toBeVisible();
-  const scene = await page.locator(".scope .scene").boundingBox();
-  const controls = await page.locator(".transport").boundingBox();
-  expect(controls.y).toBeGreaterThanOrEqual(scene.y + scene.height - 0.5);
-  await expect
-    .poll(() => page.locator("#records .row").count())
-    .toBeGreaterThanOrEqual(4);
-  await play.click();
-  await expect(play).toContainText("재개");
-  const star = page.locator(".star:visible").first();
+  const star = page.locator('.star:visible:not([title*="ERC-1967"])').first();
   const title = (await star.getAttribute("title")).replace(
     / · \d{4}-\d{2}-\d{2}$/,
     "",
   );
   await star.press("Enter");
   await expect(preview).toHaveText(title);
-  await expect(page.locator("#year")).toBeEnabled();
-  await expect(page.locator("#stop")).toBeHidden();
   const selected = page.url();
   expect(new URL(selected).searchParams.get("star")).toMatch(/^\d+$/);
   expect(selected).not.toContain("star=28");
@@ -469,5 +450,70 @@ test("이전 인트로 기록과 정지된 카메라가 있어도 새 모션을 
     expect(assets.length).toBeGreaterThanOrEqual(8);
     expect(new Set(assets).size).toBe(1);
     expect(assets[0]).toMatch(/^[a-f0-9]{16}$/);
+  }
+});
+
+test("활동 달력과 글 이동 영역이 다른 콘텐츠를 가리지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 1344, height: 720 });
+  await page.goto("/about/");
+  await page.locator("#calendar a").first().waitFor();
+  expect(await page.locator("#calendar").evaluate((grid) =>
+    [...grid.children].every((day) => day.getBoundingClientRect().bottom <= grid.getBoundingClientRect().bottom)
+  )).toBe(true);
+  await page.goto("/eip/2/");
+  const toc = page.locator(".toc-scroll");
+  await toc.locator("a").first().waitFor();
+  expect((await toc.boundingBox()).height).toBeGreaterThan(260);
+  await page.locator(".article-bottom-navigation").scrollIntoViewIfNeeded();
+  const rail = await page.locator(".article-rail").boundingBox();
+  const nav = await page.locator(".article-bottom-navigation").boundingBox();
+  expect(nav.x + nav.width).toBeLessThan(rail.x);
+});
+
+test("작은 별자리의 두 별은 선택 전후 모두 보이고 각각 해당 글을 연다", async ({ page }) => {
+  await page.goto("/categories/bug-bounty/");
+  const stars = page.locator(".star:visible");
+  await expect(stars).toHaveCount(2);
+  for (const tag of ["CodeQL", "Fuzzing"]) {
+    const post = data().find((p) => p.tags[0] === tag);
+    const star = page.locator('.star[title^="' + tag + '"]');
+    await expect(star).toHaveAttribute("data-label", tag);
+    await star.click();
+    await expect(page.locator("#preview .read")).toHaveAttribute("href", post.url);
+    await sleep(page, 720);
+    await expect(stars).toHaveCount(2);
+    await page.mouse.move(0, 0);
+  }
+});
+test("동작 줄이기 환경에서도 직접 회전을 켜고 끌 수 있다", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByText("자동 회전 켜기").click();
+  await expect(page.locator(".scene")).toHaveAttribute("data-rotating", "true");
+  await page.goto("/categories/bug-bounty/");
+  await page.getByText("회전 멈추기").click();
+  await expect(page.locator(".scene")).toHaveAttribute("data-rotating", "false");
+});
+test("전체 천구는 카테고리별로 연결하고 중복 글은 한 번만 표시한다", async ({page}) => {
+  await page.goto("/categories/");
+  await page.locator(".scene.ready").waitFor();
+  const posts = data();
+  const names = [...new Set(posts.flatMap((p) => p.categories))].sort();
+  expect((await page.locator(".topic-label").allTextContents()).sort()).toEqual(names);
+  await expect(page.locator(".star")).toHaveCount(posts.length);
+  await expect(page.locator(".filters")).not.toContainText("기록 필터");
+  await expect(page.locator(".topic-label:visible")).toHaveCount(names.length);
+});
+test("작은 화면에서도 네 카테고리 이름이 겹치지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/categories/");
+  await page.waitForSelector(".topic-label");
+  const boxes = await page.locator(".topic-label").evaluateAll(nodes =>
+    nodes.map(n => n.getBoundingClientRect().toJSON())
+  );
+  for (const [i,a] of boxes.entries()) {
+    for (const b of boxes.slice(i+1)) {
+      expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true);
+    }
   }
 });

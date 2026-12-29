@@ -15,7 +15,7 @@ layout: base.njk
     </div>
     <aside class="article-rail" aria-label="게시글 보조 정보">
       <a class="map" href="/categories/{{ categories[0]|categorySlug }}/?star={{ recordOrder }}"><div class="dust"></div><b>{{ categories[0] }}</b><div class="mini" data-seed="{{ recordOrder }}"></div></a>
-      <details class="toc-panel" open><summary><strong>목차</strong><span>이 글에서</span></summary><nav class="toc-scroll" data-article-toc aria-label="게시글 목차"></nav></details>
+      <div class="toc-panel-track"><details class="toc-panel" open><summary><strong>목차</strong><span>이 글에서</span></summary><nav class="toc-scroll" data-article-toc aria-label="게시글 목차"></nav></details></div>
       <nav class="record-navigation" aria-label="글 탐색"><h2>글 탐색</h2>{% if previousPost %}<a href="{{ previousPost.url }}"><small>이전 글 · {{ previousPost.data.recordOrder | recordLabel }}</small><span>{{ previousPost.data.title | displayText }}</span><time datetime="{{ previousPost.date | dateISO }}">{{ previousPost.date | dateISO }}</time></a>{% endif %}<div class="current-record" aria-current="page"><small>현재 글 · {{ recordOrder | recordLabel }}</small><span>{{ title | displayText }}</span></div>{% if nextPost %}<a href="{{ nextPost.url }}"><small>다음 글 · {{ nextPost.data.recordOrder | recordLabel }}</small><span>{{ nextPost.data.title | displayText }}</span><time datetime="{{ nextPost.date | dateISO }}">{{ nextPost.date | dateISO }}</time></a>{% endif %}</nav>
       <nav class="related-posts" aria-label="같은 카테고리의 다른 글"><h2>관련 기록</h2>{% for item in related %}<a href="{{ item.url }}"><span>{{ item.data.title | displayText }}</span><i aria-hidden="true">→</i></a>{% else %}<p>같은 카테고리의 다른 공개 글이 없습니다.</p>{% endfor %}</nav>
       <a class="article-rail-link" href="/archive/">전체 기록으로 돌아가기 →</a>

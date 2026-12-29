@@ -2,13 +2,13 @@
 <div class="dust"></div><div class="dome"></div>
 <div class="bar"><h1>Archive</h1><span id="count">전체 기록</span></div>
 <form id="refine">
-<input id="search" name="q" type="search" placeholder="⚲　기록 검색" aria-label="게시글 검색">
-<select id="category-filter" name="category" aria-label="카테고리"><option value="">◈　카테고리</option>{% for t in topics %}<option value="{{ t.name }}" data-slug="{{ t.slug }}">{{ t.name }}</option>{% endfor %}</select>
-<select id="tag-filter" name="tag" aria-label="태그"><option value="">◇ 모든 태그</option></select>
-<select name="year" aria-label="연도"><option value="">▢　연도</option></select>
+<input id="search" name="q" type="search" placeholder="기록 검색" aria-label="게시글 검색">
+<select id="category-filter" name="category" aria-label="카테고리"><option value="">카테고리</option>{% for t in topics %}<option value="{{ t.name }}" data-slug="{{ t.slug }}">{{ t.name }}</option>{% endfor %}</select>
+<select id="tag-filter" name="tag" aria-label="태그"><option value="">모든 태그</option></select>
+<select name="year" aria-label="연도"><option value="">연도</option></select>
 <select name="month" aria-label="월"><option value="">월</option></select>
-<input name="sort" type="hidden"><button id="sort-toggle" type="button">↑↓ 최신순</button>
-<button type="reset" aria-label="필터 초기화">↻　초기화</button>
+<input name="sort" type="hidden"><button id="sort-toggle" type="button">최신순</button>
+<button type="reset" aria-label="필터 초기화">초기화</button>
 </form>
 <nav class="category-shortcuts" aria-label="카테고리 바로가기">
 <a href="/archive/" data-name="">전체</a>

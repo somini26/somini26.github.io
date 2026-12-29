@@ -19,6 +19,31 @@ function position(p) {
   ];
   return { lon, lat };
 }
+// Longitude, latitude and line colour for each category in the overview.
+const regions = {
+  "ctf-wargame": [-0.58, 0.36, "#97dcff"],
+  "blog-docs": [0.58, 0.36, "#e2b3ff"],
+  "bug-bounty": [0.59, -0.39, "#ffd099"],
+  "papers-conferences": [-0.59, -0.39, "#a7f5d6"],
+  development: [0, 0.97, "#ffa8ce"],
+  "competitions-certifications": [0, -0.97, "#ffdf79"],
+};
+function layoutTopic(g) {
+  const [lon, lat, color] = regions[g.slug] || [0, 0, "#e2b3ff"];
+  g.color = color;
+  g.center = { lon, lat };
+  g.anchor = { lon, lat: lat + Math.sign(lat) * 0.46 };
+  const cols = Math.max(1, Math.ceil(Math.sqrt(g.posts.length)));
+  const rows = Math.ceil(g.posts.length / cols);
+  g.posts.forEach((p, i) => {
+    const row = Math.floor(i / cols), col = i % cols;
+    const u = (row % 2 ? cols - 1 - col : col) - (cols - 1) / 2;
+    p.pos = {
+      lon: lon + u * Math.min(0.39, 0.88 / cols) + 0.06 * sin(5 * i),
+      lat: lat + (row - (rows - 1) / 2) * Math.min(0.26, 0.62 / rows) + 0.052 * cos(4 * i),
+    };
+  });
+}
 export function sphere(box, select) {
   const dust = new Image(),
     ring = new Image();
@@ -66,9 +91,18 @@ export function sphere(box, select) {
     labels.clear();
     if (!grow) births.clear();
     groups = data;
+    const posts = groups.flatMap((g) => g.posts);
+    // One or two records should be discoverable without turning the globe.
+    const compact = posts.length <= 2;
+    let index = 0;
     for (const g of groups) {
       for (const p of g.posts) {
-        p.pos = position(p);
+        p.pos = compact
+          ? { lon: index ? 0.48 : -0.48, lat: index ? 0.28 : -0.28 }
+          : position(p);
+        index++;
+        p.caption = p.tags.find((t) => /^(ERC|EIP)-/.test(t)) ||
+          (compact && p.tags[0]) || p.title;
         if (!births.has(p.id)) births.set(p.id, grow ? now : -1000);
         p.button = button(
           p.id,
@@ -77,10 +111,21 @@ export function sphere(box, select) {
           "star",
         );
       }
+      if (g.slug) {
+        layoutTopic(g);
+        const label = document.createElement("a");
+        label.className = "topic-label";
+        label.textContent = g.name;
+        label.href = "/categories/" + g.slug + "/";
+        label.style.setProperty("--topic", g.color);
+        g.label = label;
+        labels.set("label:" + g.slug, label);
+        box.append(label);
+      }
       if (g.old.length >= 3) {
-        g.pos = position({ url: g.key });
+        g.pos = g.center || position({ url: g.key });
         if (g.name === "SECTOR") g.pos = { lon: 0.51, lat: -0.43 };
-        if (g.name === "HSPACE") g.pos = { lon: -0.59, lat: -0.36 };
+        if (g.name === "연합 CTF") g.pos = { lon: -0.59, lat: -0.36 };
         g.button = button(g.key, g.name + " 묶음", () => toggle(g), "cluster");
       }
     }
@@ -212,7 +257,7 @@ export function sphere(box, select) {
       c.translate(x + r * 0.064 * sin(s.yaw), y + r * 0.045 * sin(s.pitch));
       c.rotate(0.08 * sin(s.yaw * 0.5));
       c.globalCompositeOperation = "screen";
-      c.globalAlpha = 0.98;
+      c.globalAlpha = groups[0]?.slug ? 0.38 : 0.68;
       // Brighter grains follow the band at a slightly different depth.
       for (let i = 1; i <= 480; i++) {
         const u = (((i * 0.618033989) % 1) - 0.5) * 1.48;
@@ -230,7 +275,7 @@ export function sphere(box, select) {
       c.restore();
     }
     grid(true);
-    for (let i = 1; i <= 640; i++) {
+    for (let i = 1; i <= 640; i += groups[0]?.slug ? 3 : 1) {
       const [u, v, z] = project({
         lon: i * 2.39996,
         lat: Math.asin((i - 0.5) / 320 - 1),
@@ -362,8 +407,21 @@ export function sphere(box, select) {
                 : 1,
       });
     }
+    let prev;
+    const overview = !!groups[0]?.slug;
+    const pair = !overview && groups.length === 2 && groups.every((g) => g.posts.length === 1);
     for (const g of groups) {
-      let prev;
+      if (!pair) prev = null;
+      if (g.label) {
+        const [u, v, z] = project(g.anchor);
+        g.label.hidden = z < 0.05 || !!chosen;
+        // Separate neighbouring captions even on narrow phones at the turn.
+        const side = Math.sign(g.center.lon);
+        const offset = side * Math.max(56, side * r * u);
+        const left = Math.max(56, Math.min(w - 56, x + (side ? offset : u*r)));
+        const top = Math.max(16, Math.min(h - 16, y + r * v));
+        g.label.style.transform = `translate(${left}px,${top}px) translate(-50%,-50%)`;
+      }
       const open = s.opened.includes(g.key),
         moving =
           transition?.g === g && !reduced && now - transition.start < 800;
@@ -381,7 +439,7 @@ export function sphere(box, select) {
           g.button.style.transform = "translate(65px,45px)";
         }
       }
-      for (const p of g.posts) {
+      for (const p of g.slug ? [...g.posts, ...g.shared] : g.posts) {
         let v = project(p.pos);
         if (g.button && g.old.includes(p)) {
           if (!open && !moving) {
@@ -411,13 +469,13 @@ export function sphere(box, select) {
           }
           c.shadowBlur = 8;
           c.shadowColor = "#ba69ff";
-          c.strokeStyle = "#f6dbff";
-          c.lineWidth = 2.65;
+          c.strokeStyle = g.color || "#f6dbff";
+          c.lineWidth = overview ? 1.65 : 2.65;
           c.stroke();
           c.shadowBlur = 0;
         }
         prev = v;
-        show(p, v, Math.max(0.01, t));
+        if (!g.shared?.includes(p)) show(p, v, Math.max(0.01, t));
       }
     }
     const used = [];
@@ -431,18 +489,17 @@ export function sphere(box, select) {
       }
       const display =
         priority >= 7 ||
-        (used.length < Math.min(10, (w / 115) * s.zoom) &&
+        (!overview && used.length < Math.min(10, (w / 115) * s.zoom) &&
           used.every(
             ([u, v]) => Math.abs(a - u) > 113 || Math.abs(b - v) > 42,
           ));
       const text =
         b < 48 || (Math.abs(a - x) < 110 && b < 74)
           ? ""
-          : hover === p.id
+          : hover === p.id && !active
             ? p.title + " · " + p.date
             : display
-              ? p.tags.find((t) => /^(ERC|EIP)-/.test(t)) ||
-                p.title.slice(0, 11)
+              ? p.caption
               : "";
       if (btn.dataset.label !== text) btn.dataset.label = text;
       btn.classList.toggle("left", a > w - 166);

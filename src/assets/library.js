@@ -1,4 +1,4 @@
-import { group, today, seriesOf } from "./relations.js";
+import { categoryGroups, group, today, seriesOf } from "./relations.js";
 const $ = (s) => document.querySelector(s),
   all = (s) => [...document.querySelectorAll(s)];
 const esc = (s) =>
@@ -33,7 +33,7 @@ else if (room !== "lost")
         .reverse();
       if (room === "about") calendar(posts, years);
       if (room === "archive") archive(posts, years);
-      if (room === "categories") return scope(posts, years);
+      if (room === "categories") return scope(posts);
       if (room === "reading") {
         const p = posts.find((p) => p.url === location.pathname);
         if (!p) return;
@@ -145,8 +145,8 @@ function rows(list, timeline = false) {
    <small>${p.tags
      .slice(0, 3)
      .map((t) => `<span>#${esc(t)}</span>`)
-     .join("")}${timeline ? "　◷ " + p.readingTime + "분 읽기" : ""}</small>
-   <span>◈　${esc(p.categories.join(", "))}</span><i>→</i></a>`;
+     .join("")}${timeline ? " · " + p.readingTime + "분 읽기" : ""}</small>
+   <span>${esc(p.categories.join(", "))}</span><i>→</i></a>`;
   }
   $("#records").innerHTML = html
     ? html + (last ? "</div></section>" : "")
@@ -201,7 +201,7 @@ function archive(posts, years) {
     );
     const oldest = f.sort.value === "oldest";
     if (oldest) list.reverse();
-    $("#sort-toggle").textContent = oldest ? "↑↓ 오래된순" : "↑↓ 최신순";
+    $("#sort-toggle").textContent = oldest ? "오래된순" : "최신순";
     $("#sort-toggle").ariaLabel = oldest
       ? "현재 오래된순, 최신순으로 전환"
       : "현재 최신순, 오래된순으로 전환";
@@ -284,30 +284,20 @@ function archive(posts, years) {
   draw();
 }
 
-async function scope(posts, years) {
+async function scope(posts) {
   const slug = location.pathname.split("/")[2],
-    year = $("#year"),
     preview = $("#preview");
   const main = $(".filters [aria-current]");
   main.parentNode.scrollLeft =
     main.offsetLeft - main.parentNode.offsetLeft - 12;
   const name = slug ? main.textContent.replace(/\d+\s*$/, "").trim() : "전체";
-  year.add(new Option("전체 기간", ""));
-  for (const y of years) year.add(new Option(y, y));
-  if (years.includes(params.get("year"))) year.value = params.get("year");
   const subset = posts.filter(
     (p) => !slug || p.categoryLinks.some((c) => c.slug === slug),
   );
   const { space } = await import("./space.js");
   const globe = space(select);
-  let list,
-    selected,
-    timer,
-    index = 0,
-    saved,
-    playing = false;
+  const list = numbered(subset);
   function load(id, instant = true) {
-    list = numbered(subset.filter((p) => p.date.startsWith(year.value)));
     rows(list);
     if (!list.length)
       $("#records").innerHTML =
@@ -326,35 +316,18 @@ async function scope(posts, years) {
       a.after(pin);
     }
     $("#count").textContent = `${name} · ${list.length}개의 기록`;
-    $("#play").disabled = !list.length;
-    globe.set(group(list));
+    globe.set(slug ? group(list) : categoryGroups(list));
     select(
       list.find((p) => p.id === +id),
       instant,
     );
-    for (const a of all(".filters a"))
-      a.setAttribute(
-        "href",
-        a.pathname + (year.value ? "?year=" + year.value : ""),
-      );
   }
   function select(p, initial = false) {
-    if (playing && p) {
-      // A deliberate selection supersedes the pre-playback selection.
-      stopPlayback();
-      load(p.id, false);
-      return;
-    }
-    selected = p;
     const url = new URL(location.href);
-    if (!playing) {
-      for (const [k, v] of [
-        ["year", year.value],
-        ["star", p?.id],
-      ])
-        v ? url.searchParams.set(k, v) : url.searchParams.delete(k);
-      history.replaceState(history.state, "", url);
-    }
+    url.searchParams.delete("year");
+    if (p) url.searchParams.set("star", p.id);
+    else url.searchParams.delete("star");
+    history.replaceState(history.state, "", url);
     globe.focus(p, initial);
     all(".row").forEach((a) =>
       a.classList.toggle("selected", a.dataset.id == p?.id),
@@ -400,80 +373,10 @@ async function scope(posts, years) {
     };
     $("#clear").onclick = () => select();
   }
-  year.onchange = () => {
-    globe.save();
-    history.pushState({ camera: globe.snapshot() }, "", location.href);
-    load();
-  };
   addEventListener("popstate", () => {
     const q = new URLSearchParams(location.search);
-    if (playing) stopPlayback();
-    year.value = q.get("year") || "";
     if (history.state?.camera) globe.restore(history.state.camera);
     load(q.get("star"));
   });
   load(params.get("star"));
-  const play = $("#play"),
-    stamp = $("#stamp");
-  function stopPlayback() {
-    clearInterval(timer);
-    timer = null;
-    index = 0;
-    playing = false;
-    $("#restart").hidden = $("#stop").hidden = true;
-    year.disabled = false;
-    play.textContent = "▷　성장 과정 재생";
-    stamp.textContent = "";
-  }
-  function finish() {
-    stopPlayback();
-    load(saved.id);
-    globe.restore(saved.view);
-    globe.save();
-  }
-  function tick() {
-    if (index >= list.length) {
-      finish();
-      return;
-    }
-    index = Math.min(list.length, index + Math.ceil(list.length / 65));
-    const visible = list.slice(-index);
-    stamp.textContent = visible[0].date;
-    $("#count").textContent = name + " · " + visible.length + "개의 기록";
-    rows(visible);
-    globe.set(
-      group(visible, index === list.length ? today() : visible[0].date),
-      true,
-    );
-  }
-  play.onclick = () => {
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
-      play.textContent = "▷　재개";
-      return;
-    }
-    if (!playing) {
-      saved = { id: selected?.id, view: globe.snapshot() };
-      playing = true;
-      select();
-      year.disabled = true;
-      globe.restore({ ...saved.view, opened: [] });
-    }
-    $("#restart").hidden = $("#stop").hidden = false;
-    play.textContent = "Ⅱ　일시정지";
-    timer = setInterval(tick, 650);
-    tick();
-  };
-  $("#restart").onclick = () => {
-    clearInterval(timer);
-    timer = null;
-    index = 0;
-    globe.set([]);
-    play.click();
-  };
-  $("#stop").onclick = finish;
-  addEventListener("pagehide", () => {
-    if (playing) finish();
-  });
 }

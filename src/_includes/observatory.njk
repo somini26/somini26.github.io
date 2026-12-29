@@ -2,7 +2,6 @@
 <div class="dust"></div>
 <div class="filters">
 <div class="bar"><h1>Categories</h1>별자리로 기록 탐색</div>
-<h2>기록 필터</h2>
 <nav class="topic-directory category-switcher" aria-label="카테고리 전환">
 <a href="/categories/" {% if not activeCategory %}aria-current="page"{% endif %}>✧　전체 <small>{{ collections.posts|length }}</small></a>
 {% for category in topics %}
@@ -11,7 +10,6 @@
 </nav></div>
 <div class="scope">
 <div class="scene" tabindex="0" aria-label="천구 · 방향키로 회전, ± 확대 축소, 0 초기화, 스페이스바 회전 정지 및 재개"><canvas></canvas></div>
-<div class="transport"><select id="year" aria-label="연도"></select><button id="play">▷　성장 과정 재생</button><span id="stamp"></span><button id="restart" hidden>↺</button><button id="stop" hidden>종료</button></div>
 </div>
 <aside id="preview" aria-live="polite"><h2>선택한 기록</h2>별을 선택하면 기록을 미리 볼 수 있습니다.</aside>
 </section>

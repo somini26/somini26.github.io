@@ -30,15 +30,39 @@ export function space(select) {
     target,
     released = 0,
     dirty = true;
-  let focusing = false;
+  let focusing = false, bounded = false, direction = 1;
+  const optIn = document.createElement("button");
+  optIn.className = "motion-choice";
+  optIn.type = "button";
+  box.after(optIn);
+  function toggleMotion() {
+    state.auto = !state.auto;
+    state.paused = !state.auto;
+    if (reduced) {
+      try {
+        localStorage.setItem("somani-motion", state.auto ? "on" : "off");
+      } catch {}
+    }
+    update();
+    save();
+  }
+  optIn.onclick = toggleMotion;
   // Old snapshots could persist an OS preference as a manual pause.
   const syncMotion = () => {
     reduced = motion.matches;
     initial.auto = !reduced;
     state.auto = !reduced && !state.paused;
+    try {
+      if (reduced) state.auto = localStorage.getItem("somani-motion") === "on";
+      else localStorage.removeItem("somani-motion");
+    } catch {}
     dx = dy = 0;
     update();
   };
+  if (new URLSearchParams(location.search).get("motion") === "on") {
+    state.paused = false;
+    try { localStorage.setItem("somani-motion", "on"); } catch {}
+  }
   syncMotion();
   motion.addEventListener("change", syncMotion);
   const scene = select ? sphere(box, select) : solar(box);
@@ -48,6 +72,8 @@ export function space(select) {
     history.replaceState({ ...history.state, camera: current() }, "");
   }
   function update() {
+    optIn.hidden = focusing || (!reduced && state.auto);
+    optIn.textContent = state.auto ? "회전 멈추기" : "자동 회전 켜기";
     box.dataset.rotating = String(state.auto && !focusing);
     dirty = true;
   }
@@ -169,9 +195,7 @@ export function space(select) {
     else if ("+-=".includes(key)) zoom(key === "-" ? 0.88 : 1.14);
     else if (key === "0") reset();
     else if (key === " " && e.target === box && !e.repeat) {
-      state.auto = !state.auto;
-      state.paused = !state.auto;
-      update();
+      toggleMotion();
     } else if (key === "Enter" && e.target === box)
       box.querySelector("button:not([hidden]),a")?.click();
     else return;
@@ -201,7 +225,7 @@ export function space(select) {
   }
   let cost = 0;
   function draw(now) {
-    const dt = Math.min(50, now - last);
+    const dt = Math.min(150, now - last);
     if (dt < (cost > 18 ? 40 : 28) && !dirty) return run();
     last = now;
     if (target) {
@@ -221,7 +245,12 @@ export function space(select) {
       }
       if (state.auto && !focusing) {
         state.time += dt;
-        state.yaw += dt * (select ? 0.000065 : 0.000018);
+        if (bounded) {
+          // Keep the overview and small constellations on the near hemisphere.
+          if (state.yaw > 0.52) direction = -1;
+          if (state.yaw < -0.52) direction = 1;
+          state.yaw += direction * dt * 0.000065;
+        } else state.yaw += dt * (select ? 0.000083 : 0.000035);
         dirty = true;
       }
     }
@@ -296,7 +325,7 @@ export function space(select) {
   box.classList.add("ready");
   draw(performance.now());
   if (!select) {
-    flight(motion);
+    flight(motion, () => state.auto);
     return;
   }
   return {
@@ -308,6 +337,11 @@ export function space(select) {
       update();
     },
     set(groups, grow) {
+      const count = groups.reduce((sum, g) => sum + g.posts.length, 0);
+      if (count <= 2 && !bounded && !history.state?.camera) {
+        state.yaw = state.pitch = 0;
+      }
+      bounded = count <= 2 || !!groups[0]?.slug;
       scene.set(groups, grow && !reduced);
       dirty = true;
     },

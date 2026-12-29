@@ -183,7 +183,7 @@ test("category selection synchronizes controls, heading, results, URL and histor
   await page.goto("/categories/competitions-certifications/")
   await expect(page.locator('#count')).toHaveText("공모전/자격증 · 0개의 기록")
   await expect(page.locator('#records')).toContainText("아직 공개된 기록이 없습니다.")
-  await expect(page.locator("#play")).toBeDisabled()
+  await expect(page.locator("#play,#year")).toHaveCount(0)
 });
 
 test("gapped fixture keeps record data while recalculating display sequences", async ({ page }) => {

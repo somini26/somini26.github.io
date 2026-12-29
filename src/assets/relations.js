@@ -4,7 +4,8 @@ export function seriesOf(p) {
   if (p.series) return p.series;
   if (/^\/eip\/\d+\/$/.test(p.url)) return "EIP";
   if (/^\/posts\/incident-\d+\/$/.test(p.url)) return "침해사고";
-  return ["SECTOR", "HSPACE"].find((s) => p.tags.includes(s)) || "";
+  if (p.tags.some((tag) => tag === "연합CTF" || tag === "연합 CTF")) return "연합 CTF";
+  return p.tags.includes("SECTOR") ? "SECTOR" : "";
 }
 const generic =
   /^(security|보안|CTF|Web|Write-up|Learning|AI|개발|회고|\d{4}|Python|JavaScript|Reversing|Wargame|대회후기)$/i;
@@ -32,4 +33,21 @@ export function group(list, now = today()) {
     g.old = g.posts.filter((p) => p.age > 90);
   }
   return [...groups.values()];
+}
+
+// A multi-category post owns one selectable star. Other paths end at that star.
+export function categoryGroups(list, now = today()) {
+  const topics = new Map();
+  for (const post of list) {
+    post.age = Math.floor((Date.parse(now) - Date.parse(post.date)) / 86400000);
+    for (const [i, { slug, name }] of post.categoryLinks.entries()) {
+      if (!topics.has(slug))
+        topics.set(slug, { key: "category:" + slug, slug, name, posts: [], shared: [] });
+      topics.get(slug)[i ? "shared" : "posts"].push(post);
+    }
+  }
+  return [...topics.values()].map((g) => ({
+    ...g,
+    old: g.posts.length > 32 ? g.posts.filter((p) => p.age > 90) : [],
+  }));
 }

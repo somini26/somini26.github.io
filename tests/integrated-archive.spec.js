@@ -358,7 +358,7 @@ test("atlas objects, archive controls and object selection work", async ({ page 
 test("post rail keeps TOC, chronology, related records and archive access available", async ({ page }) => {
   await page.goto("/posts/bomblab-gdb-binary-patch/");
   const rail = page.locator(".article-rail");
-  await expect(rail.locator(":scope > .toc-panel")).toHaveCount(1);
+  await expect(rail.locator(":scope > .toc-panel-track > .toc-panel")).toHaveCount(1);
   await expect(rail.locator(":scope > .record-navigation")).toHaveCount(1);
   await expect(rail.locator(":scope > .related-posts")).toHaveCount(1);
   await expect(rail.locator(":scope > .article-rail-link")).toHaveCount(1);

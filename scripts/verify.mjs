@@ -98,12 +98,13 @@ for (const file of html) {
       );
     const rail = document.querySelector(".article-rail");
     const selectors = [
-      ".toc-panel",
+      ".toc-panel-track",
       ".record-navigation",
       ".related-posts",
       ".article-rail-link",
     ];
     assert(rail, `${file}: right rail missing`);
+    assert(rail.querySelector(".toc-panel-track > details.toc-panel > .toc-scroll"), file);
     const positions = selectors.map((selector) =>
       [...rail.children].findIndex((node) => node.matches(selector)),
     );
