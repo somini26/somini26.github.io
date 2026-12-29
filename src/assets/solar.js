@@ -147,7 +147,7 @@ function ball(ctx, i, x, y, r, spin, light) {
   ctx.restore();
 }
 // Tapered lofts in ship-local space. Sort individual panels after banking.
-function ship(c, x, y, k, bank) {
+function ship(c, x, y, k, bank, plume = 1) {
   c.save();
   c.translate(x, y);
   c.scale(k, k);
@@ -267,7 +267,8 @@ function ship(c, x, y, k, bank) {
       0,
     );
     const [u, v] = project([-34, a, 0]);
-    const jet = c.createLinearGradient(-201, 0, -31, 0);
+    const tail = -34 - 167 * plume;
+    const jet = c.createLinearGradient(tail, 0, -31, 0);
     jet.addColorStop(0, "#995cff00");
     jet.addColorStop(0.75, "#9846ec77");
     jet.addColorStop(0.96, "#e4baff");
@@ -275,8 +276,8 @@ function ship(c, x, y, k, bank) {
     c.shadowColor = "#aa53ff";
     c.shadowBlur = 9;
     c.beginPath();
-    c.moveTo(-218, 0);
-    c.quadraticCurveTo(-81, v * 0.48, u + 4, v - 3);
+    c.moveTo(tail - 17 * plume, 0);
+    c.quadraticCurveTo(-34 - 47 * plume, v * 0.48, u + 4, v - 3);
     c.lineTo(u + 4, v + 3);
     c.closePath();
     c.fillStyle = jet;
@@ -325,8 +326,22 @@ function ship(c, x, y, k, bank) {
   for (let i = 0; i < 4; i++) c.fillRect(14 + i * 2.6, -2, 1.4, 1.6);
   c.restore();
 }
+// Keep the foreground flyby below the planet orbits on narrow screens.
+// A shorter exhaust follows the ship through the two banked turns.
+function mobileFlyby(c, w, h, time) {
+  const phase = time * 0.000083 - 0.76;
+  const forward = cos(phase);
+  const size = 0.58 + 0.08 * forward;
+  c.save();
+  c.translate(w / 2 + (w / 2 - 37) * sin(phase), h - 63 + 21 * forward);
+  c.rotate(Math.atan2(-0.34 * sin(phase), forward));
+  ship(c, 0, 0, size, -0.22 * sin(phase), 0.12 + 0.82 * forward ** 2);
+  c.restore();
+}
+
 export function solar(box) {
   loadTextures();
+  const touchScreen = matchMedia("(pointer: coarse)");
   const labels = [...box.querySelectorAll("a")];
   const coords = [
     [-362, -49, 23],
@@ -379,17 +394,28 @@ export function solar(box) {
     },
     paint(c, w, h, s, light) {
       pending--;
-      const mobile = w < 700,
+      const mobile = w < 700 || (touchScreen.matches && w <= 960),
         k = Math.min(w / 1585, h / 635) * s.zoom * (mobile ? 1.07 : 1);
       const centerX = w * 0.483,
-        centerY = h * (mobile ? 0.495 : 0.43);
-      const tilt = mobile ? Math.max(0.6, s.pitch) : s.pitch;
+        centerY = h * (mobile ? 0.46 : 0.43);
+      // Limit projected depth using the front edge of the outer orbit.
+      const maxDepth = (730 * k) / (1 - 730 / 2770);
+      const labelInset = mobile
+        ? 122 + Math.max(0, Math.min(24, (w - 460) * 0.1))
+        : 3;
+      const slope = mobile
+        ? Math.min(
+            sin(Math.max(0.6, s.pitch)),
+            (h - labelInset - centerY - Math.max(16, 34 * k ** 0.75)) /
+              maxDepth,
+          )
+        : sin(s.pitch);
       const project = (r, a) => {
         const z = r * sin(a),
           scale = k / (1 - z / 2770);
         return {
           x: centerX + r * cos(a) * scale + k * 25 * (r / 730) ** 2,
-          y: centerY + z * sin(tilt) * scale,
+          y: centerY + z * slope * scale,
           z,
           scale,
         };
@@ -442,7 +468,7 @@ export function solar(box) {
         });
       }
       const path = project(670, 1.67 - s.time * 0.000052 + s.yaw);
-      items.push({ ...path, i: 8 });
+      if (!mobile) items.push({ ...path, i: 8 });
       for (const p of items.sort((a, b) => a.z - b.z)) {
         if (p.i === 8)
           ship(
@@ -478,6 +504,7 @@ export function solar(box) {
             light,
           );
       }
+      if (mobile) mobileFlyby(c, w, h, s.time);
       const used = [];
       for (const [i, p] of points.entries()) {
         const a = labels[i],
@@ -489,7 +516,7 @@ export function solar(box) {
         );
         let top = Math.max(
           mobile ? 75 : 97,
-          Math.min(h - height - (mobile ? 72 : 3), p.y - (mobile ? 47 : 84)),
+          Math.min(h - height - labelInset, p.y - (mobile ? 47 : 84)),
         );
         const free = (t) =>
           !used.some(
@@ -511,11 +538,19 @@ export function solar(box) {
         const base = top;
         for (let j = 1; !allowed(top) && j < 40; j++) {
           const t = base + (j % 2 ? -1 : 1) * Math.ceil(j / 2) * (height + 6);
-          if (t > 72 && t < h - height - (mobile ? 72 : 4) && allowed(t))
+          if (
+            t > 72 &&
+            t < h - height - (mobile ? labelInset : 4) &&
+            allowed(t)
+          )
             top = t;
         }
         if (!free(top))
-          for (let t = 76; t < h - height; t += height + 6)
+          for (
+            let t = 76;
+            t < h - height - (mobile ? labelInset : 0);
+            t += height + 6
+          )
             if (free(t)) {
               top = t;
               break;
