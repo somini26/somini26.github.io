@@ -97,7 +97,8 @@ test("delayed or failed intro images never cut off or block the home", async ({ 
   await expect(intro).not.toHaveClass(/is-visible/);
   await expect(page.locator("body")).not.toHaveClass(/intro-open|atlas-intro-arrived/);
 
-  await page.unroute("**/dust.webp");
+  // Finish the delayed request before the next navigation disposes it.
+  await page.unrouteAll({ behavior: "wait" });
   await page.route("**/world6.webp", (route) => {failed=true;return route.abort()});
   await page.goto("/?intro=1", { waitUntil: "domcontentloaded" });
   await expect(intro).toHaveClass(/is-playing/, { timeout: 2500 });
