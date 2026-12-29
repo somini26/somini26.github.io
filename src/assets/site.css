@@ -575,6 +575,33 @@ b {
   top: 6%;
   color: white;
 }
+[data-theme="light"] .intro {
+  background:
+    radial-gradient(ellipse at 48% 41%, #fffaff 0%, transparent 46%),
+    linear-gradient(145deg, #ded8ff, #cbb9fa 44%, #e8ddff 63%, #cbc5fa);
+  isolation: isolate;
+}
+[data-theme="light"] .intro::before,
+[data-theme="light"] .intro::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url(/assets/dust.webp) center/cover;
+  mix-blend-mode: multiply;
+  filter: brightness(1.9) invert(1) hue-rotate(180deg);
+}
+[data-theme="light"] .intro::after {
+  background-position: 52% 56%;
+  background-size: max(115vw, 245vh) auto;
+  mix-blend-mode: screen;
+  filter: brightness(5);
+}
+[data-theme="light"] .intro button {
+  color: #36205f;
+  background: #faf6ffcc;
+  border-color: #8666b9;
+}
 @view-transition {
   navigation: auto;
 }

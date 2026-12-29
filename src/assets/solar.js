@@ -590,11 +590,16 @@ export function flight(reduced) {
       if (f >= 1) return end();
       intro.style.opacity = Math.min(1, 4 * (1 - f));
       c.clearRect(0, 0, w, h);
+      const light = document.documentElement.dataset.theme === "light";
       for (let i = 0; i < 490; i++) {
         const z = 0.1 + ((i * 0.319 + 2 - f * 1.9) % 1),
           x = w * 0.48 + (w * 0.34 * sin(i * 6)) / z,
           y = h * 0.41 + (h * 0.31 * cos(i)) / z;
-        c.strokeStyle = "rgba(216,192,255," + (0.9 - z * 0.6) + ")";
+        c.strokeStyle = light
+          ? i % 3 === 0
+            ? "rgba(255,255,255,0.94)"
+            : "rgba(90,51,169," + (0.74 - z * 0.5) + ")"
+          : "rgba(216,192,255," + (0.9 - z * 0.6) + ")";
         c.beginPath();
         c.moveTo(x, y);
         c.lineTo(
