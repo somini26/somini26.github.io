@@ -81,8 +81,8 @@ test("orbital entry completes in about 3.2 seconds from flight start", async ({ 
   await expect(intro).toHaveAttribute("aria-hidden", "true");
 });
 
-test("delayed or failed intro images never cut off or block the home", async ({ page }) => {
-  let delayed=false, failed=false;
+test("delayed intro images never cut off or block the home", async ({ page }) => {
+  let delayed=false;
   await page.route("**/dust.webp", async (route) => {
     delayed=true;
     await new Promise((resolve) => setTimeout(resolve, 700));
@@ -99,6 +99,13 @@ test("delayed or failed intro images never cut off or block the home", async ({ 
 
   // Finish the delayed request before the next navigation disposes it.
   await page.unrouteAll({ behavior: "wait" });
+  await expect(page.locator(".scene.ready .planet")).toHaveCount(6);
+});
+
+test("failed planet texture does not block intro or home navigation", async ({ page }) => {
+  // Start with an empty image cache so the failed request is actually exercised.
+  const intro = page.locator("[data-launch-intro]");
+  let failed = false;
   await page.route("**/world6.webp", (route) => {failed=true;return route.abort()});
   await page.goto("/?intro=1", { waitUntil: "domcontentloaded" });
   await expect(intro).toHaveClass(/is-playing/, { timeout: 2500 });
