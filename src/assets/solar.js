@@ -18,6 +18,20 @@ function loadTextures() {
 export function halo(ctx, x, y, r, color) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, color);
+  if (r > 50) {
+    const alpha = parseInt(color.slice(7) || "ff", 16);
+    for (const [t, k] of [
+      [0.42, 0.65],
+      [0.7, 0.14],
+    ])
+      g.addColorStop(
+        t,
+        color.slice(0, 7) +
+          Math.round(alpha * k)
+            .toString(16)
+            .padStart(2, "0"),
+      );
+  }
   g.addColorStop(1, color.slice(0, 7) + "00");
   ctx.fillStyle = g;
   ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
@@ -32,7 +46,7 @@ function ball(ctx, i, x, y, r, spin, light) {
   }
   let item = cache[i];
   const angle = Math.round(spin * 81);
-  if (!item || item.angle !== angle) {
+  if (!item || item.angle !== angle || item.light !== light) {
     const canvas = item?.canvas || document.createElement("canvas");
     canvas.width = canvas.height = size;
     const c = canvas.getContext("2d"),
@@ -47,29 +61,47 @@ function ball(ctx, i, x, y, r, spin, light) {
         const lon = (Math.floor(Math.atan2(u, z) * 81.49) + angle + 256) & 511;
         const lat = Math.floor(128 + Math.asin(v) * 81);
         const k = (lat * 512 + lon) * 4;
-        const l =
-          i === 6
-            ? 1.12
-            : 0.28 +
-              Math.max(
-                0,
-                (i === 0 || i === 4 ? 0.61 : -0.58) * u - 0.74 * v + 0.31 * z,
-              );
-        for (let m = 0; m < 3; m++)
+        // The key light grazes the hemisphere facing the centre. Keep the
+        // terminator soft and weight atmospheric scattering towards the lit edge.
+        const east = i === 0 || i === 4,
+          gas = i === 3 || i === 5;
+        const incidence =
+          (east ? 0.84 : -0.56) * u - (east ? 0.51 : 0.78) * v + 0.16 * z;
+        const diffuse = Math.max(0, incidence + 0.08);
+        const rim = (1 - z) ** 3;
+        const specular =
+          Math.max(
+            0,
+            (east ? 0.6 : -0.38) * u - (east ? 0.34 : 0.5) * v + 0.76 * z,
+          ) ** 22;
+        const shadow =
+          i === 3 && Math.abs(v - 0.31) < 0.063 && u > -0.38 ? 0.6 : 1;
+        for (let m = 0; m < 3; m++) {
+          const albedo = tex[k + m];
+          const scatter =
+            (35 + Math.max(0, incidence) * 154) * (m === 2 ? 1.23 : 1);
+          const reflection = specular * (gas ? 48 : 22);
           img.data[j + m] =
-            tex[k + m] * l + Math.pow(1 - z, 3) * 162 + (i === 6 ? 36 : 0);
+            i === 6
+              ? albedo * (light ? 0.93 : 1.04) + (light ? 6 : 29) + rim * 60
+              : (albedo * ((light ? 0.24 : 0.12) + diffuse * 1.06) +
+                  reflection) *
+                  shadow +
+                rim * scatter +
+                (m === 2 ? 9 : 3);
+        }
         img.data[j + 3] = 255;
       }
     c.putImageData(img, 0, 0);
-    cache[i] = item = { angle, canvas };
+    cache[i] = item = { angle, canvas, light };
   }
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(i === 5 ? -0.16 : -0.31);
   const rings = (start) => {
     for (let j = 0; j < 13; j++) {
-      ctx.strokeStyle = "rgba(184,150,255," + (0.5 + 0.42 * sin(j * 1.7)) + ")";
-      ctx.lineWidth = Math.max(0.65, r * 0.046);
+      ctx.strokeStyle = "rgba(184,150,255," + (0.4 + 0.38 * sin(j * 1.7)) + ")";
+      ctx.lineWidth = Math.max(0.65, r * 0.039);
       ctx.beginPath();
       ctx.ellipse(
         0,
@@ -84,93 +116,213 @@ function ball(ctx, i, x, y, r, spin, light) {
     }
   };
   if (i === 3) rings(PI);
-  if (i === 6) halo(ctx, 0, 0, 2.25 * r, light ? "#af67ff88" : "#bc76ff");
-  ctx.shadowColor = i === 6 ? "#e1c4ff" : light ? "#37205388" : "#9c7df366";
+  if (i === 6) {
+    halo(ctx, 0, 0, 2.5 * r, light ? "#ab74eb44" : "#b472ff9e");
+    for (let ray = 0; ray < 18; ray++) {
+      ctx.rotate((2 * PI) / 18);
+      const reach = (1.13 + 0.19 * cos(ray * 11 + spin)) * r;
+      ctx.beginPath();
+      ctx.moveTo(-2, -r * 0.93);
+      ctx.lineTo(0, -reach);
+      ctx.lineTo(2, -r * 0.93);
+      ctx.fillStyle = light ? "#fff9" : "#efd8ffbc";
+      ctx.fill();
+    }
+  }
+  ctx.shadowColor = i === 6 ? "#e1c4ff" : light ? "#37205388" : "#9c7df32b";
   ctx.shadowBlur = r * 0.32;
   ctx.shadowOffsetY = i === 6 ? 0 : r * 0.13;
   ctx.drawImage(item.canvas, -r, -r, 2 * r, 2 * r);
   ctx.shadowBlur = 0;
+  if (i === 6) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 0.5, 0, PI * 2);
+    ctx.lineWidth = Math.max(1.3, r * 0.058);
+    ctx.strokeStyle = "#fff6ff";
+    ctx.shadowColor = "#ead2ff";
+    ctx.shadowBlur = r * 0.22;
+    ctx.stroke();
+  }
   if (i === 3) rings(0);
   ctx.restore();
 }
+// Tapered lofts in ship-local space. Sort individual panels after banking.
 function ship(c, x, y, k, bank) {
   c.save();
   c.translate(x, y);
   c.scale(k, k);
   c.rotate(bank);
-  const jet = c.createLinearGradient(-200, 0, -20, 0);
-  jet.addColorStop(0, "transparent");
-  jet.addColorStop(0.78, "#ae54f7");
-  jet.addColorStop(1, "#ffffff");
-  c.shadowBlur = 13;
-  c.shadowColor = "#a460ff";
-  for (const j of [-4, 4]) {
-    c.fillStyle = jet;
-    c.beginPath();
-    c.moveTo(-224, j * 0.35);
-    c.lineTo(-21, j - 3);
-    c.lineTo(-21, j + 3);
-    c.fill();
-  }
-  const points = [
-    [42, 0, 0],
-    [-28, 0, 8],
-    [-37, -30, 0],
-    [-37, 30, 0],
-    [-21, -6, 2],
-    [-21, 6, 2],
-    [-24, 0, -7],
-    [13, 0, 7],
-    [-6, 0, 11],
+  const roll = 0.98 + bank * 0.44;
+  const project = ([u, v, z]) => [
+    u,
+    v * cos(roll) - z * sin(roll),
+    v * sin(roll) + z * cos(roll),
   ];
-  const projected = points.map(([a, b, d]) => [
-    a,
-    b * cos(0.96 + bank) - d * sin(0.96 + bank),
-  ]);
-  c.shadowBlur = 0;
-  for (const [color, ...face] of [
-    ["#645779", 0, 2, 6],
-    ["#28203c", 0, 6, 3],
-    ["#d8cef4", 0, 2, 4],
-    ["#544973", 4, 1, 0],
-    ["#ebeaff", 1, 5, 0],
-    ["#9c95b1", 0, 5, 3],
-    ["#fafaff", 4, 1, 8, 7],
-    ["#32244a", 7, 8, 5],
-    ["#b6b3da", 7, 5, 0],
-    ["#ffffff", 5, 3, 0],
-  ]) {
+  const panels = [];
+  const panel = (vertices, color) => {
+    const p = vertices.map(project);
+    panels.push({
+      p,
+      color,
+      depth: p.reduce((a, v) => a + v[2], 0) / p.length,
+    });
+  };
+  const titanium = [
+    "#242037",
+    "#504862",
+    "#bcb6d1",
+    "#fbf8ff",
+    "#a99fb9",
+    "#625873",
+    "#393049",
+    "#160f25",
+    "#433459",
+    "#251e34",
+    "#191527",
+    "#312642",
+  ];
+  function loft(stations, offset, height, palette = titanium) {
+    const ring = ([u, w, h, z = 0]) =>
+      palette.map((_, i) => {
+        const a = (2 * PI * i) / palette.length;
+        return [u, offset + cos(a) * w, height + z + sin(a) * h];
+      });
+    let prev = ring(stations[0]);
+    for (const station of stations.slice(1)) {
+      const current = ring(station);
+      palette.forEach((color, i) => {
+        const j = (i + 1) % palette.length;
+        // Near faces only. Shared edges get the same stroke to suppress seams.
+        if (
+          sin(roll) * cos(((i + 0.5) * 2 * PI) / palette.length) +
+            cos(roll) * sin(((i + 0.5) * 2 * PI) / palette.length) >
+          0
+        )
+          panel([prev[i], prev[j], current[j], current[i]], color);
+      });
+      prev = current;
+    }
+  }
+  loft(
+    [
+      [-31, 5, 4],
+      [-21, 9, 8],
+      [-6, 10, 8],
+      [11, 7, 6],
+      [24, 5, 4],
+      [36, 1, 0.8],
+    ],
+    0,
+    0,
+  );
+  for (const side of [-1, 1]) {
+    const a = side * 9;
+    // Swept fins and leading-edge strips.
+    panel(
+      [
+        [-34, side * 23, 1],
+        [-21, side * 22, 2],
+        [4, side * 6, 3],
+        [-21, side * 5, 0],
+      ],
+      "#645979",
+    );
+    panel(
+      [
+        [-32, side * 22, 2],
+        [-20, side * 22, 2],
+        [4, side * 6, 3],
+        [-18, side * 19, 3],
+      ],
+      "#d7d1ee",
+    );
+    panel(
+      [
+        [-31, a, 5],
+        [-35, a, 12],
+        [-25, a, 11],
+        [-13, a, 4],
+      ],
+      "#9992b2",
+    );
+    panel(
+      [
+        [-35, a, 12],
+        [-25, a, 11],
+        [-14, a, 5],
+        [-24, a, 10],
+      ],
+      "#ffffff",
+    );
+    loft(
+      [
+        [-34, 3, 3],
+        [-29, 4, 4],
+        [-23, 4.4, 4.4],
+        [-7, 4, 4],
+        [5, 2, 2],
+        [10, 0.25, 0.25],
+      ],
+      a,
+      0,
+    );
+    const [u, v] = project([-34, a, 0]);
+    const jet = c.createLinearGradient(-201, 0, -31, 0);
+    jet.addColorStop(0, "#995cff00");
+    jet.addColorStop(0.75, "#9846ec77");
+    jet.addColorStop(0.96, "#e4baff");
+    jet.addColorStop(1, "#fff");
+    c.shadowColor = "#aa53ff";
+    c.shadowBlur = 9;
     c.beginPath();
-    for (const j of face) c.lineTo(...projected[j]);
+    c.moveTo(-218, 0);
+    c.quadraticCurveTo(-81, v * 0.48, u + 4, v - 3);
+    c.lineTo(u + 4, v + 3);
     c.closePath();
-    c.fillStyle = color;
+    c.fillStyle = jet;
     c.fill();
-    c.strokeStyle = "#251c47";
-    c.lineWidth = 0.6;
+    c.shadowBlur = 0;
+  }
+  loft(
+    [
+      [-10, 2, 1],
+      [-4, 5, 3, 1],
+      [3, 5, 3, 1],
+      [12, 1, 0.7, -1],
+    ],
+    0,
+    7,
+    [
+      "#27223d",
+      "#564878",
+      "#c0c4ff",
+      "#7164ab",
+      "#392c66",
+      "#241c47",
+      "#0e0b20",
+      "#131025",
+    ],
+  );
+  for (const { p, color } of panels.sort((a, b) => a.depth - b.depth)) {
+    c.beginPath();
+    for (const v of p) c.lineTo(v[0], v[1]);
+    c.closePath();
+    c.fillStyle = c.strokeStyle = color;
+    c.lineWidth = 0.42;
+    c.fill();
     c.stroke();
   }
-  // Canopy, engine nacelles and structural ribs follow the bank of the hull.
   for (const side of [-1, 1]) {
-    const y = side * 6;
-    const shade = c.createLinearGradient(0, y - 4, 0, y + 4);
-    shade.addColorStop(0, "#342945");
-    shade.addColorStop(0.32, "#f7f1ff");
-    shade.addColorStop(0.56, "#827797");
-    shade.addColorStop(1, "#251c38");
-    c.fillStyle = shade;
-    c.fillRect(-34, y - 3.5, 23, 7);
-    for (let j = 0; j < 3; j++) c.fillRect(-32 + 4 * j, y - 4, 2, 8);
-    halo(c, -34, y, 9, "#bd68ff");
-    halo(c, -34, y, 4, "#ffffff");
+    const [u, v] = project([-34, side * 9, 0]);
+    for (const offset of [0, 2, 4, 9]) {
+      c.fillStyle = offset === 9 ? "#302743" : "#171028";
+      c.fillRect(u + offset, v - 3, 0.92, 6);
+    }
+    halo(c, u, v, 10, "#b46dff");
+    halo(c, u, v, 4, "#ffffff");
   }
-  c.beginPath();
-  c.ellipse(8, -7, 11, 4, 0.23, 0, 2 * PI);
-  c.fillStyle = "#2a2047";
-  c.fill();
-  c.strokeStyle = "#e8dcff";
-  c.stroke();
-  c.fillStyle = "#ab92ff";
-  c.fillRect(4, -10, 7, 0.9);
+  c.fillStyle = "#3d3257";
+  for (let i = 0; i < 4; i++) c.fillRect(14 + i * 2.6, -2, 1.4, 1.6);
   c.restore();
 }
 export function solar(box) {
@@ -190,8 +342,14 @@ export function solar(box) {
   const phases = coords.map(() => 0);
   let previous = 0;
   labels.forEach((a, i) => {
-    a.onfocus = a.onpointerenter = () => (hover = i);
-    a.onblur = a.onpointerleave = () => (hover = -1);
+    a.onfocus = a.onpointerenter = () => {
+      hover = i;
+      pending = 2;
+    };
+    a.onblur = a.onpointerleave = () => {
+      hover = -1;
+      pending = 2;
+    };
     a.addEventListener("click", (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       const origin = points[i].x + "px " + points[i].y + "px";
@@ -230,18 +388,24 @@ export function solar(box) {
         const z = r * sin(a),
           scale = k / (1 - z / 2770);
         return {
-          x: centerX + r * cos(a) * scale,
+          x: centerX + r * cos(a) * scale + k * 25 * (r / 730) ** 2,
           y: centerY + z * sin(tilt) * scale,
           z,
           scale,
         };
       };
-      for (let i = 0; i < 210; i++) {
+      for (let i = 0; i < 338; i++) {
         const x =
-            ((sin(i * 8) * 0.5 + 0.5) * w + s.yaw * (13 + (i % 70)) + w * 100) %
+            (((i * 0.618033989) % 1) * w + s.yaw * (13 + (i % 70)) + w * 100) %
             w,
-          y = (cos(i * 3) * 0.5 + 0.5) * h;
-        halo(c, x, y, i % 13 === 0 ? 3 : 1.3, light ? "#7963be" : "#ece7ff");
+          y = ((i * 0.3723685) % 1) * h;
+        halo(
+          c,
+          x,
+          y,
+          i % 13 === 0 ? 2.85 : 1.58,
+          light ? "#7963be" : "#ece7ff",
+        );
       }
       const items = [];
       points = coords.map(([x, y, r], i) => {
@@ -263,19 +427,14 @@ export function solar(box) {
         return { ...p, radius };
       });
       previous = s.time;
-      for (const p of [
-        ...points,
-        { radius: 94 },
-        { radius: 246 },
-        { radius: 716 },
-      ]) {
+      for (const p of [...points, { radius: 94 }, { radius: 730 }]) {
         c.beginPath();
         for (let j = 0; j <= 160; j++) {
           const v = project(p.radius, (j * PI) / 80);
           c.lineTo(v.x, v.y);
         }
-        c.lineWidth = p.i === hover ? 2.5 : 0.98;
-        c.strokeStyle = light ? "#7743c6ad" : "#b19ae891";
+        c.lineWidth = p.i === hover ? 2.5 : 1.1;
+        c.strokeStyle = light ? "#7743c6da" : "#b19ae8a2";
         c.stroke();
       }
       items.push({
@@ -286,15 +445,16 @@ export function solar(box) {
         r: Math.max(17, k * 35),
       });
       for (let i = 0; i < 70; i++) {
-        const a = (i < 35 ? 0.68 : 2.11) + 0.01 * (i % 35) + s.yaw * 0.42;
-        const p = project(814 + sin(i * 117) * 50, a);
+        const a = (i < 35 ? 0.76 : 2.07) + 0.012 * (i % 35) + s.yaw * 0.42;
+        const p = project((i < 35 ? 903 : 807) + sin(i * 117) * 31, a);
         items.push({
           ...p,
           i: 7,
-          r: p.scale * (1.2 + 4 * Math.pow(cos(i * 2), 8)),
+          r: p.scale * (i === 17 ? 10 : 0.65 + 4.1 * Math.pow(cos(i * 2), 14)),
+          rock: i,
         });
       }
-      const path = project(670, 1.65 - s.time * 0.000052 + s.yaw);
+      const path = project(670, 1.67 - s.time * 0.000052 + s.yaw);
       items.push({ ...path, i: 8 });
       for (const p of items.sort((a, b) => a.z - b.z)) {
         if (p.i === 8)
@@ -305,14 +465,29 @@ export function solar(box) {
             Math.max(0.55, k),
             -0.26 * cos(1.65 - s.time * 0.000052 + s.yaw),
           );
-        else
+        else if (p.i === 7) {
+          c.save();
+          c.translate(p.x, p.y);
+          c.rotate((p.rock < 35 ? -0.55 : 0.45) + 0.36 * cos(p.rock));
+          c.scale(1.34, 0.84);
+          c.beginPath();
+          for (let j = 0; j < 11; j++) {
+            const a = (2 * PI * j) / 11,
+              rad = p.r * (0.91 + 0.17 * cos(47 * j + p.rock));
+            c.lineTo(cos(a) * rad, sin(a) * rad);
+          }
+          c.closePath();
+          c.clip();
+          ball(c, 7, 0, 0, p.r, 0, light);
+          c.restore();
+        } else
           ball(
             c,
             p.i,
             p.x,
             p.y,
             p.r,
-            p.i === 7 ? 0 : s.time * 0.00019 * (p.i + 1),
+            s.time * (p.i === 6 ? 0.00031 : 0.00012 * (p.i + 1)),
             light,
           );
       }
@@ -389,6 +564,7 @@ export function flight(reduced) {
     sessionStorage.setItem(key, "1");
   } catch {}
   function end() {
+    if (intro.hidden) return;
     cancelAnimationFrame(raf);
     clearTimeout(timer);
     intro.hidden = true;
@@ -441,16 +617,29 @@ export function flight(reduced) {
   }
   intro.onpointerdown = end;
   intro.querySelector("button").onclick = end;
-  addEventListener("keydown", (e) => {
-    if (!intro.hidden && ["Enter", "Escape"].includes(e.key)) {
-      e.preventDefault();
-      end();
-    }
-  });
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (!intro.hidden && ["Enter", "Escape"].includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        end();
+      }
+    },
+    true,
+  );
   addEventListener("pagehide", end);
-  document
-    .querySelectorAll("[data-intro-replay]")
-    .forEach((a) => (a.onclick = start));
+  document.querySelector(".scene").addEventListener("keydown", (e) => {
+    if (
+      e.target === e.currentTarget &&
+      e.key.toLowerCase() === "r" &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !e.repeat
+    )
+      start();
+  });
   const replay = new URLSearchParams(location.search).get("intro") === "1";
   if (replay) history.replaceState(history.state, "", "/");
   if (

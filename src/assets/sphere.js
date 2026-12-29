@@ -22,7 +22,7 @@ function position(p) {
 export function sphere(box, select) {
   const dust = new Image(),
     ring = new Image();
-  dust.src = "/assets/dust.webp";
+  dust.src = "/assets/milky-way.webp";
   ring.src = "/assets/ring.webp";
   let groups = [],
     chosen,
@@ -98,7 +98,7 @@ export function sphere(box, select) {
     view = s;
     const x = w * 0.5,
       y = h * 0.502,
-      r = Math.min(h * 0.447, w * 0.408) * s.zoom;
+      r = Math.min(h * 0.442, w * 0.408) * s.zoom;
     const ink = light ? "#332050" : "#ede5ff",
       line = light ? "#ffffff78" : "#d6b8ff62";
     const project = ({ lon, lat }) => {
@@ -127,70 +127,155 @@ export function sphere(box, select) {
       c.lineWidth = width;
       c.stroke();
     }
+    // The rear grid sits behind the dust. Sample each arc on both sides
+    // of the limb instead of drawing two coincident, equally bright grids.
+    const meridians = [];
+    for (let j = 0; j < 24; j++) {
+      const lon = (j * PI) / 12;
+      meridians.push((t) => project({ lon, lat: (t - 0.5) * PI }));
+    }
+    for (let j = -6; j <= 6; j++) {
+      const lat = j * 0.23;
+      meridians.push((t) => project({ lat, lon: 2 * PI * t }));
+    }
+    function grid(front) {
+      c.beginPath();
+      for (const line of meridians) {
+        let move = true;
+        for (let j = 0; j <= 88; j++) {
+          const [u, v, z] = line(j / 88);
+          if (z >= 0 !== front) {
+            move = true;
+            continue;
+          }
+          if (move) c.moveTo(x + u * r, y + v * r);
+          else c.lineTo(x + u * r, y + v * r);
+          move = false;
+        }
+      }
+      c.lineWidth = front ? 0.83 : 0.58;
+      c.strokeStyle = front
+        ? light
+          ? "#eeeaff94"
+          : "#c2aeff66"
+        : light
+          ? "#e9dfff44"
+          : "#a48cf730";
+      c.stroke();
+    }
     c.save();
-    c.setLineDash([2, 5]);
-    for (const dir of [-1, 1])
+    c.setLineDash([1.4, 5]);
+    c.lineCap = "round";
+    for (const dir of [-1, 1]) {
       curve(
         (t) => [
-          1.4 * cos(2 * PI * t),
-          0.35 * sin(2 * PI * t) + dir * 0.36 * cos(2 * PI * t),
+          1.39 * cos(2 * PI * t),
+          0.39 * sin(2 * PI * t) + dir * 0.38 * cos(2 * PI * t),
         ],
-        128,
-        ink,
+        160,
+        light ? "#ffffffdf" : "#e0d3ffb8",
+        1.4,
       );
+    }
+    circle(x, y, r + 8, light ? "#ffffffcf" : "#d4c1ffbb", 1.5);
     c.restore();
     c.save();
-    c.shadowBlur = 24;
-    c.shadowColor = "#ae76ff";
-    circle(x, y, r, "#e5c9ff", 2);
-    circle(x, y, r + 4, line);
+    c.shadowColor = light ? "#695996aa" : "#8d6ee8aa";
+    c.shadowBlur = 18;
+    circle(x, y, r, "#f4edff", 1.45);
     c.clip();
-    const gradient = c.createRadialGradient(x, y, 0, x, y, r);
-    for (const [d, a, b] of [
-      [0, "#100d27", "#514c82"],
-      [0.75, "#171435", "#6f6da3"],
-      [0.92, "#312761", "#908bc3"],
-      [0.975, "#856cbb", "#beb8e8"],
-      [1, "#dfd1ff", "#efeaff"],
-    ])
-      gradient.addColorStop(d, light ? b : a);
-    c.fillStyle = gradient;
-    c.fillRect(x - r, y - r, r * 2, r * 2);
     c.shadowBlur = 0;
+    const gradient = c.createRadialGradient(
+      x - r * 0.13,
+      y - r * 0.06,
+      0,
+      x,
+      y,
+      r,
+    );
+    for (const [d, dark, day] of [
+      [0, "#07071beb", "#4b477ad9"],
+      [0.7, "#0b0a23e8", "#676397df"],
+      [0.91, "#241c47eb", "#807cb7e6"],
+      [0.98, "#51457bec", "#9690c9f5"],
+      [1, "#8b77bf", "#d3c8f8"],
+    ])
+      gradient.addColorStop(d, light ? day : dark);
+    c.fillStyle = gradient;
+    c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    grid(false);
+    // Separate parallax for the luminous band and suspended dust.
     if (dust.naturalWidth) {
+      c.save();
+      c.translate(x + r * 0.064 * sin(s.yaw), y + r * 0.045 * sin(s.pitch));
+      c.rotate(0.08 * sin(s.yaw * 0.5));
       c.globalCompositeOperation = "screen";
-      c.globalAlpha = 1;
-      c.filter = "brightness(4) saturate(.58)";
-      c.drawImage(dust, x - r * 1.3, y - r * 0.87, r * 2.6, r * 2);
-      c.globalCompositeOperation = "source-over";
-      c.globalAlpha = 1;
-      c.filter = "none";
+      c.globalAlpha = 0.98;
+      // Brighter grains follow the band at a slightly different depth.
+      for (let i = 1; i <= 480; i++) {
+        const u = (((i * 0.618033989) % 1) - 0.5) * 1.48;
+        const v =
+          -0.86 * u +
+          0.075 * (sin(i * 82.3) + sin(i * 6.21) + cos(i * 14.51)) +
+          0.035 * cos(s.yaw);
+        const size = i % 11 === 0 ? 2.4 : 1.3;
+        if (u * u + v * v > 0.97) continue;
+        c.fillStyle = i % 3 ? "#d7bcff8a" : "#ffffffda";
+        c.fillRect(u * r, v * r, size, size);
+        if (i % 11 === 0) halo(c, u * r, v * r, 6, "#b084ffbc");
+      }
+      c.drawImage(dust, -1.14 * r, -1.14 * r, 2.28 * r, 2.28 * r);
+      c.restore();
     }
-    for (let j = 0; j < 12; j++)
-      curve(
-        (t) =>
-          project({
-            lon: (j * PI) / 12 + (t > 0.5 ? PI : 0),
-            lat: Math.asin(sin(2 * PI * t - PI / 2)),
-          }),
-        100,
-        line,
-        0.68,
-      );
-    for (let j = -6; j <= 6; j++)
-      curve(
-        (t) => project({ lon: 2 * PI * t, lat: j * 0.23 }),
-        100,
-        line,
-        0.65,
-      );
-    for (let i = 1; i <= 540; i++) {
+    grid(true);
+    for (let i = 1; i <= 640; i++) {
       const [u, v, z] = project({
-        lon: sin(i * 11) * PI,
-        lat: Math.asin(cos(i * 47)),
+        lon: i * 2.39996,
+        lat: Math.asin((i - 0.5) / 320 - 1),
       });
-      if (z > 0) halo(c, x + r * u, y + r * v, 1 + (i % 6) * 0.49, "#f6ecff");
+      const a = x + r * u,
+        b = y + r * v;
+      c.fillStyle = z > 0 ? "#f2efffc7" : "#c5c1ff58";
+      const size = z > 0 ? 0.85 + (i % 11) * 0.12 : 0.7;
+      c.fillRect(a, b, size, size);
+      if (z > 0 && i % 9 === 0) halo(c, a, b, 5, "#dacbffda");
     }
+    // Thin Fresnel highlights and two reflected arcs on the glass.
+    const rim = c.createRadialGradient(x, y, 0.76 * r, x, y, r);
+    for (const [t, a] of [
+      [0, 0],
+      [0.58, 0.04],
+      [0.82, 0.12],
+      [0.95, 0.31],
+      [1, 0.79],
+    ])
+      rim.addColorStop(t, "rgba(222,206,255," + a + ")");
+    c.fillStyle = rim;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+    for (const [start, end] of [
+      [3.43, 4.74],
+      [0.52, 1.5],
+      [5.2, 5.82],
+    ]) {
+      c.beginPath();
+      c.arc(x, y, r * 0.979, start, end);
+      c.lineWidth = 1.4;
+      c.strokeStyle = "#faf1ff9c";
+      c.stroke();
+      const a = start * 0.57 + end * 0.43;
+      halo(
+        c,
+        x + r * 0.958 * cos(a),
+        y + r * 0.958 * sin(a),
+        r * 0.15,
+        "#e3d6ffb8",
+      );
+    }
+    c.restore();
+    circle(x, y, r - 3, line, 1);
+    c.save();
+    c.setLineDash([2, 5]);
+    curve((t) => [(2 * t - 1) * 1.06, 0], 4, light ? "#f5efffc9" : "#e2d8ff91");
     c.restore();
     c.font = "500 13px Pretendard";
     c.fillStyle = ink;
@@ -201,11 +286,15 @@ export function sphere(box, select) {
       [-1, 0, "180°"],
       [1, 0, "0°"],
     ])
-      c.fillText(t, x + (r + 25) * u, y + (r + 13) * v + 4);
+      c.fillText(t, x + (r + 25) * u, y + (r + 20) * v + 4);
     for (let i = -18; i <= 18; i++)
       c.fillRect(x + (r * i) / 18, y, 1, i % 3 ? 3 : 7);
-    if (ring.naturalWidth)
-      c.drawImage(ring, x + r * 0.62, y + r * 0.67, r * 0.45, r * 0.27);
+    if (ring.naturalWidth) {
+      c.save();
+      c.globalAlpha = light ? 0.69 : 1;
+      c.drawImage(ring, x + r * 0.55, y + r * 0.66, r * 0.405, r * 0.243);
+      c.restore();
+    }
     const visible = [];
     function show(p, vec, scale, cluster = false) {
       const [u, v, z] = vec,
@@ -220,9 +309,11 @@ export function sphere(box, select) {
       }
       const d =
         scale *
+        (0.77 + 0.34 * z) *
         (active ? 8 : cluster ? 6 : p.age <= 30 ? 4.6 : 3.5) *
         (w < 500 ? 0.75 : 1);
-      halo(c, a, b, d * 4.5, "#bc72ff");
+      halo(c, a, b, d * 4.5, light ? "#9a5fffbe" : "#be8affaa");
+      halo(c, a, b, d * 2.5, "#e6caff");
       c.fillStyle = "#fffaff";
       c.beginPath();
       c.arc(a, b, d, 0, PI * 2);
@@ -319,7 +410,7 @@ export function sphere(box, select) {
           c.shadowBlur = 8;
           c.shadowColor = "#ba69ff";
           c.strokeStyle = "#f6dbff";
-          c.lineWidth = 2;
+          c.lineWidth = 2.65;
           c.stroke();
           c.shadowBlur = 0;
         }

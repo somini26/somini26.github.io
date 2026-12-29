@@ -467,8 +467,7 @@ b {
   left: auto;
   right: 0;
 }
-.welcome,
-.flight {
+.welcome {
   position: absolute;
   top: 6.4%;
   left: var(--edge);
@@ -481,32 +480,11 @@ b {
   font: 500 clamp(25px, 1.92vw, 34px) / 1.1 Pretendard;
   margin-bottom: 9px;
 }
-.flight,
-.tools,
 .transport {
   display: flex;
   align-items: center;
   gap: 16px;
   font-size: clamp(14px, 1.1vw, 19px);
-}
-.flight {
-  left: auto;
-  right: var(--edge);
-  top: 5%;
-}
-.tools {
-  gap: 0;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  overflow: hidden;
-  background: var(--wash);
-}
-.tools button {
-  border: none;
-  border-radius: 0;
-  padding: 3px 8px;
-  width: 37px;
-  font-size: 20px;
 }
 .recent {
   display: grid;
@@ -627,13 +605,12 @@ b {
 }
 .observatory {
   display: grid;
-  grid-template-columns: 20% 52% 28%;
+  grid-template-columns: 22% 50% 28%;
   padding-inline: var(--edge);
   align-items: center;
 }
 .observatory > .dust {
-  background-image: url(/assets/sky.webp);
-  transform: scaleX(-1);
+  background-image: url(/assets/halo.webp);
 }
 .filters h1 {
   font: 600 1.95vw var(--display);
@@ -645,7 +622,7 @@ b {
 .filters nav {
   display: grid;
   gap: 8px;
-  margin-right: 4%;
+  margin-right: 12%;
 }
 .filters a {
   display: flex;
@@ -677,12 +654,6 @@ b {
 .scope .scene {
   bottom: 44px;
   height: auto;
-}
-.scope .tools {
-  position: absolute;
-  top: 6%;
-  right: 5%;
-  flex-direction: column;
 }
 .transport {
   position: absolute;
@@ -1450,7 +1421,6 @@ b {
   .desktop-nav,
   .global-search,
   .brand-rule,
-  .flight > span,
   #stamp:empty {
     display: none;
   }
@@ -1532,14 +1502,6 @@ b {
   }
   .scope {
     height: min(73vh, calc(100vw + 120px));
-  }
-  .scope .tools {
-    right: 0;
-    top: 3%;
-  }
-  .scope .tools button {
-    width: 30px;
-    font-size: 17px;
   }
   #preview {
     min-height: 0;
@@ -1705,13 +1667,6 @@ b {
   .welcome h1 {
     font-size: 21px;
   }
-  .flight {
-    top: auto;
-    bottom: 4%;
-    left: 0;
-    justify-content: center;
-    gap: 9px;
-  }
   .planet,
   .cluster,
   .star:not(:empty) {
@@ -1830,15 +1785,14 @@ b {
   background: #e9e4fd;
 }
 [data-theme="light"] .sky {
-  opacity: 0.7;
+  opacity: 0.98;
 }
 .arch .dust {
   left: 20%;
   mask-image: radial-gradient(ellipse at 57% 10%, black, transparent 76%);
 }
 .observatory > .dust {
-  mask-image: radial-gradient(ellipse, black 25%, transparent 76%);
-  background-image: url(/assets/dust.webp);
+  mask-image: radial-gradient(ellipse, black 43%, transparent 78%);
 }
 .bio > .dust {
   mask-image: radial-gradient(ellipse, black 20%, transparent 75%);
@@ -1849,7 +1803,7 @@ b {
 }
 .bio > img,
 .site-wordmark img {
-  filter: brightness(1.2) saturate(1.3);
+  filter: brightness(1.08) saturate(1.06);
 }
 .profile img {
   box-shadow: 0 0 26px #b788ff;
@@ -1990,11 +1944,11 @@ b {
 [data-theme="light"] .profile .dust,
 [data-theme="light"] .arch .dust,
 [data-theme="light"] .observatory > .dust {
-  background-color: #9080ce !important;
+  background-color: #706bb2 !important;
   background-blend-mode: screen !important;
   mix-blend-mode: normal;
-  filter: brightness(1.45) !important;
-  opacity: 0.6;
+  filter: brightness(1.53) saturate(0.78) !important;
+  opacity: 0.78;
 }
 [data-theme="light"] .profile .dust {
   mask-image: linear-gradient(black, transparent 56% 90%, black);
@@ -2009,8 +1963,8 @@ b {
   background: #f3edff;
 }
 [data-theme="light"] .bio > img {
-  filter: brightness(1.4);
-  opacity: 0.64;
+  filter: brightness(1.26);
+  opacity: 0.68;
 }
 .arch .dust {
   background-size: 100% 230%;
@@ -2211,8 +2165,6 @@ b {
 :root {
   --line-soft: var(--line);
 }
-html:not(.has-js) .tools,
-html:not(.has-js) .flight,
 html:not(.has-js) .scope,
 html:not(.has-js) #preview,
 html:not(.has-js) #refine {
@@ -2239,4 +2191,8 @@ html:not(.has-js) .observatory {
   .row h3 {
     padding-right: 10px;
   }
+}
+
+#stamp:empty {
+  display: none;
 }

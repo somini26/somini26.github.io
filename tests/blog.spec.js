@@ -18,22 +18,16 @@ test("navigation, six category pages, empty states and accessibility", async ({
   await page.goto("/");
   await expect(page.locator(".atlas-greeting h1")).toContainText("안녕하세요");
   await expect(page.locator(".atlas-greeting h1")).toContainText("somani");
-  await expect(page.locator(".atlas-core img")).toHaveAttribute(
-    "src",
-    "/assets/images/atlas/atlas-crystal-v20261125.webp",
-  );
-  await expect(page.locator(".atlas-destination[data-category-trigger]")).toHaveCount(6);
-  await expect(page.locator(".home-project")).toContainText("somani's archive");
-  await expect(
-    page.locator(
-      '.home-profile-portrait img[src="/assets/images/profile-hachiware.jpg"]',
-    ),
-  ).toHaveAttribute("alt", "파란 귀를 가진 하치와레 캐릭터");
-  await expect(
-    page.locator(
-      '.home-project a[href="/posts/github-pages-blog/"]',
-    ),
-  ).toHaveCount(1);
+  const topics=page.locator(".solar .planet")
+  await expect(page.locator(".solar .scene.ready canvas")).toBeVisible()
+  await expect(topics).toHaveCount(6)
+  await expect(topics).toHaveText(["개발","CTF/Wargame","Bug Bounty","블로그/기술문서","논문/컨퍼런스","공모전/자격증"])
+  await expect(page.locator(".site-wordmark")).toContainText("somani’s archive")
+  const profile = await page.request.get('/assets/images/profile-hachiware.jpg')
+  expect(profile.ok()).toBe(true)
+  expect(profile.headers()['content-type']).toContain('image/jpeg')
+  await expect(page.locator(".recent a")).toHaveCount(3)
+  await expect(page.locator('.rule a')).toHaveAttribute('href','/archive/')
   await expect(
     page.getByRole("button", { name: "라이트 모드로 전환" }),
   ).toContainText("Light");
@@ -68,14 +62,19 @@ test("navigation, six category pages, empty states and accessibility", async ({
     )
     .toBeTruthy();
   await page.goto("/categories/");
-  const cards = page.locator(".topic-directory > li > a");
+  const cards = page.locator('.topic-directory a:not([href="/categories/"])');
   await expect(cards).toHaveCount(6);
   for (const url of await cards.evaluateAll((nodes) =>
     nodes.map((n) => n.getAttribute("href")),
   )) {
     await page.goto(url);
     await expect(page.locator("h1")).toBeVisible();
-    if (await page.locator(".empty-state").count())
+    await expect(page.locator(".filters [aria-current]")).toHaveAttribute("href",url)
+    const count=Number(await page.locator(".filters [aria-current] small").innerText())
+    await expect(page.locator("#count")).toContainText(count+"개의 기록")
+    await expect(page.locator("#records .row")).toHaveCount(count)
+    await expect(page.locator(".star")).toHaveCount(count)
+    if (!count)
       await expect(page.locator(".empty-state")).toContainText(
         "아직 공개된 기록이 없습니다",
       );
@@ -174,15 +173,17 @@ test("category selection synchronizes controls, heading, results, URL and histor
   await expect(page.locator("#archive-list-title")).toHaveText("전체 기록");
   await expect(page).not.toHaveURL(/category=|q=|tag=|sort=/);
 
-  await page.goto("/categories/");
-  await page.locator(`.topic-directory a[href="/categories/blog-docs/"]`).click();
-  await expect(page.locator("#category-filter")).toHaveValue(category);
-  await expect(page.locator(".category-switcher [aria-current=page]")).toHaveText(category);
-  await expect(page.locator("#archive-list-title")).toHaveText(`${category} 기록`);
-  await page.goto("/categories/competitions-certifications/");
-  await expect(page.locator("#archive-list-title")).toHaveText("공모전/자격증 기록");
-  await expect(page.locator("#result-count")).toHaveText("0개의 기록");
-  await expect(page.locator("#archive-results")).toContainText("아직 공개된 기록이 없습니다.");
+  await page.goto("/categories/")
+  await page.locator('.topic-directory a[href="/categories/blog-docs/"]').click()
+  await expect(page).toHaveURL(/categories\/blog-docs\//)
+  await expect(page.locator('.category-switcher [aria-current=page]')).toContainText(category)
+  const count=Number(await page.locator('.category-switcher [aria-current=page] small').innerText())
+  await expect(page.locator('#count')).toHaveText(category+' · '+count+'개의 기록')
+  await expect(page.locator('#records .row')).toHaveCount(count)
+  await page.goto("/categories/competitions-certifications/")
+  await expect(page.locator('#count')).toHaveText("공모전/자격증 · 0개의 기록")
+  await expect(page.locator('#records')).toContainText("아직 공개된 기록이 없습니다.")
+  await expect(page.locator("#play")).toBeDisabled()
 });
 
 test("gapped fixture keeps record data while recalculating display sequences", async ({ page }) => {
@@ -224,8 +225,16 @@ test("display sequences keep three or more digits visible", async ({ page }) => 
   await page.goto("/archive/");
   const sequences = page.locator("#archive-results .result-sequence");
   await expect(sequences.first()).toHaveText("101");
-  await expect(sequences.last()).toHaveText("01");
-  await expect.poll(() => sequences.first().evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy();
+  const seen=[]
+  for(let n=1;n<=Math.ceil(fixture.length/6);n++){
+    if(n>1)await page.locator('#pages button').filter({hasText:new RegExp('^'+n+'$')}).click()
+    await expect(page.locator('#pages [aria-current]')).toHaveText(String(n))
+    await expect(sequences).toHaveCount(Math.min(6,101-(n-1)*6))
+    expect(await sequences.evaluateAll(nodes=>nodes.every(node=>node.scrollWidth<=node.clientWidth))).toBe(true)
+    seen.push(...await sequences.allTextContents())
+  }
+  expect(seen).toEqual(Array.from({length:101},(_,i)=>String(101-i).padStart(2,'0')))
+  await expect(sequences.last()).toHaveText('01')
 });
 
 test("archive sorting uses published date before the stable record number", async ({ page }) => {
@@ -412,7 +421,7 @@ test("light theme uses the muted lavender palette and keeps a clear focus ring",
   expect(await toggle.evaluate((node) => {
     const style = getComputedStyle(node);
     return { borderWidth: style.borderWidth, borderColor: style.borderColor };
-  })).toEqual({ borderWidth: "1px", borderColor: "rgb(200, 189, 214)" });
+  })).toEqual({ borderWidth: "1px", borderColor: "rgba(130, 101, 187, 0.68)" });
   await toggle.focus();
   expect(await toggle.evaluate((node) => {
     const style = getComputedStyle(node);
@@ -422,8 +431,8 @@ test("light theme uses the muted lavender palette and keeps a clear focus ring",
       boxShadow: style.boxShadow,
     };
   })).toEqual({
-    outlineWidth: "2px",
-    outlineColor: "rgb(118, 86, 143)",
+    outlineWidth: "3px",
+    outlineColor: "rgb(82, 38, 152)",
     boxShadow: "none",
   });
 });

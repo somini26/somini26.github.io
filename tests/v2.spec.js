@@ -17,15 +17,15 @@ test("첫 비행과 재생 및 건너뛰기", async ({ page: p }) => {
   await p.goto("/");
   const intro = p.locator(".intro");
   await expect(intro).toBeVisible();
-  const start = Date.now();
   await expect(intro).toBeHidden({ timeout: 5000 });
-  expect(Date.now() - start).toBeGreaterThan(2650);
-  expect(Date.now() - start).toBeLessThan(4000);
+  const duration = Number(await intro.getAttribute("data-intro-elapsed-ms"));
+  expect(duration).toBeGreaterThan(2650);
+  expect(duration).toBeLessThan(4000);
   await p.reload();
   await expect(p.locator(".ready")).toBeVisible();
   await expect(intro).toBeHidden();
   for (const key of ["Escape", "Enter"]) {
-    await p.locator(".flight button[data-intro-replay]").click();
+    await p.locator(".scene").press("r");
     await expect(intro).toBeVisible();
     await p.keyboard.press(key);
     await expect(intro).toBeHidden();
@@ -36,7 +36,7 @@ test("3D 드래그, 감속, 휠, 키보드, 터치", async ({ page: p, isMobile 
     await p.goto(url);
     await p.locator(".ready").waitFor();
     await p.keyboard.press("Escape");
-    await p.locator("[data-action=auto]").click();
+    await p.locator(".scene").press("Space");
     const scene = p.locator(".scene"),
       b = await scene.boundingBox();
     const x = Math.round(b.x + b.width * 0.41),
@@ -104,9 +104,7 @@ test("3D 드래그, 감속, 휠, 키보드, 터치", async ({ page: p, isMobile 
     await p.keyboard.press("ArrowLeft");
     await p.keyboard.press("+");
     await p.keyboard.press("0");
-    await expect(p.locator("[data-action=auto]")).toHaveAccessibleName(
-      "자동 회전 정지",
-    );
+    await expect(scene).toHaveAttribute("data-rotating", "true");
   }
 });
 test("별 선택, 글 읽기, 돌아오기, 연도 및 성장 과정", async ({
@@ -279,10 +277,10 @@ test("Archive 101개 페이지 경계와 윤년, 시리즈 없는 글", async ({
 test("시점과 접힘 복원 및 천구 정면 투영", async ({ page: p }) => {
   await p.goto("/categories/ctf-wargame/");
   await p.locator(".ready").waitFor();
-  await p.locator("[data-action=auto]").click();
+  await p.locator(".scene").press("Space");
   await p.locator(".cluster:visible").first().click();
   await sleep(p, 860);
-  await p.locator("[data-action=in]").click();
+  await p.locator(".scene").press("+");
   await p.locator(".star:visible").first().click();
   await sleep(p, 750);
   const center = await p.locator(".scene").boundingBox();
@@ -310,4 +308,43 @@ test("시점과 접힘 복원 및 천구 정면 투영", async ({ page: p }) => 
   await p.reload();
   await expect(p.locator("#preview h3")).toHaveText(title);
   expect(await p.evaluate(() => history.state.camera.zoom)).toBeGreaterThan(1);
+});
+
+test("조작 막대 없이 회전하고 선택과 해제에 맞춰 정지·재개한다", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    sessionStorage.setItem("somani-intro-seen-orbital-atlas-v20261125", "1"),
+  );
+  for (const route of ["/", "/categories/"]) {
+    await page.goto(route);
+    await expect(
+      page.locator(".tools,.flight,[data-intro-replay],[data-action]"),
+    ).toHaveCount(0);
+    const scene = page.locator(".scene.ready");
+    await expect(scene).toHaveAttribute("data-rotating", "true");
+    const coordinates = () =>
+      scene
+        .locator("a,button")
+        .evaluateAll((nodes) => nodes.map((n) => n.style.transform).join());
+    const first = await coordinates();
+    await expect.poll(coordinates).not.toEqual(first);
+    if (route === "/categories/") {
+      const b = await page.locator(".star:visible").first().boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await expect(page.locator("#preview .read")).toBeVisible();
+      await expect(scene).toHaveAttribute("data-rotating", "false");
+      await page.waitForTimeout(750);
+      const stopped = await coordinates();
+      await page.waitForTimeout(240);
+      expect(await coordinates()).toBe(stopped);
+      await page.locator("#clear").click();
+      await expect(scene).toHaveAttribute("data-rotating", "true");
+      await expect.poll(coordinates).not.toBe(stopped);
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(route);
+    await expect(scene).toHaveAttribute("data-rotating", "false");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+  }
 });

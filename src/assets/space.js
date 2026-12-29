@@ -29,8 +29,8 @@ export function space(select) {
     target,
     released = 0,
     dirty = true;
-  const el = document.querySelector(".tools"),
-    auto = el.querySelector("[data-action=auto]");
+  let focusing = false;
+  if (reduced) state.auto = false;
   const scene = select ? sphere(box, select) : solar(box);
   const pointers = new Map();
   const current = () => structuredClone(state);
@@ -38,8 +38,7 @@ export function space(select) {
     history.replaceState({ ...history.state, camera: current() }, "");
   }
   function update() {
-    auto.textContent = state.auto ? "Ⅱ" : "▷";
-    auto.ariaLabel = state.auto ? "자동 회전 정지" : "자동 회전 시작";
+    box.dataset.rotating = String(state.auto && !focusing);
     dirty = true;
   }
   function pause() {
@@ -61,26 +60,10 @@ export function space(select) {
   function reset() {
     pause();
     state = { ...initial };
+    focusing = false;
     update();
     scene.reset?.();
   }
-  el.onclick = (e) => {
-    switch (e.target.dataset.action) {
-      case "auto":
-        state.auto = !state.auto;
-        target = null;
-        update();
-        break;
-      case "in":
-        zoom(1.16);
-        break;
-      case "out":
-        zoom(1 / 1.16);
-        break;
-      case "reset":
-        reset();
-    }
-  };
   box.addEventListener(
     "wheel",
     (e) => {
@@ -128,7 +111,7 @@ export function space(select) {
   box.onpointermove = (e) => {
     const prev = pointers.get(e.pointerId);
     if (!prev) {
-      scene.hover?.(...local(e));
+      if (!e.target.closest("a")) scene.hover?.(...local(e));
       dirty = true;
       return;
     }
@@ -175,7 +158,10 @@ export function space(select) {
       );
     else if ("+-=".includes(key)) zoom(key === "-" ? 0.88 : 1.14);
     else if (key === "0") reset();
-    else if (key === "Enter" && e.target === box)
+    else if (key === " " && e.target === box && !e.repeat) {
+      state.auto = !state.auto;
+      update();
+    } else if (key === "Enter" && e.target === box)
       box.querySelector("button:not([hidden]),a")?.click();
     else return;
     e.preventDefault();
@@ -222,7 +208,7 @@ export function space(select) {
         dx *= k;
         dy *= k;
       }
-      if (state.auto) {
+      if (state.auto && !focusing) {
         state.time += dt;
         state.yaw += dt * (select ? 0.000043 : 0.000008);
         dirty = true;
@@ -258,7 +244,7 @@ export function space(select) {
     saveTimer = setTimeout(save, 660);
   }
   box.addEventListener("keydown", afterMotion);
-  el.addEventListener("click", afterMotion);
+
   box.addEventListener("click", afterMotion);
   box.addEventListener("pointerup", () => setTimeout(save, 520));
   box.addEventListener("wheel", () => requestAnimationFrame(save), {
@@ -308,12 +294,14 @@ export function space(select) {
     focus(p, instant) {
       const pos = scene.choose(p, state);
       dirty = true;
+      focusing = !!pos;
+      update();
       if (!pos) {
         target = null;
         return;
       }
       if (instant && history.state?.camera) return;
-      pause();
+      dx = dy = 0;
       const angle = -pos.lon - state.yaw;
       target = {
         start: performance.now() - (instant || reduced ? 650 : 0),

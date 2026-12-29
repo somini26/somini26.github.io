@@ -309,6 +309,9 @@ async function scope(posts, years) {
   function load(id) {
     list = numbered(subset.filter((p) => p.date.startsWith(year.value)));
     rows(list);
+    if (!list.length)
+      $("#records").innerHTML =
+        "<p class='empty-state'>아직 공개된 기록이 없습니다.</p>";
     const indexed = new Map(list.map((p) => [p.id, p]));
     for (const a of all(".row")) {
       const p = indexed.get(+a.dataset.id);
@@ -414,7 +417,7 @@ async function scope(posts, years) {
     $("#restart").hidden = $("#stop").hidden = true;
     year.disabled = false;
     play.textContent = "▷　성장 과정 재생";
-    stamp.textContent = "☞　드래그하여 회전";
+    stamp.textContent = "";
     load(saved.id);
     globe.restore(saved.view);
   }

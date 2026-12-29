@@ -3,7 +3,7 @@ layout: base.njk
 ---
 <section class="solar atlas-stage">
 <div class="sky"></div>
-<div class="scene" tabindex="0" aria-label="태양계 · 방향키로 회전, ± 확대 축소, 0 초기화">
+<div class="scene" tabindex="0" aria-label="태양계 · 방향키로 회전, ± 확대 축소, 0 초기화, 스페이스바 회전 정지 및 재개">
 <canvas></canvas>
 {% for topic in topics %}
 {% set records = collections.posts | inCategory(topic.name) %}
@@ -11,7 +11,6 @@ layout: base.njk
 {% endfor %}
 </div>
 <div class="welcome atlas-greeting"><h1>안녕하세요, somani입니다.</h1><p>CTF · Security · Development</p></div>
-<div class="flight"><span>☞　드래그하여 회전</span>{% include 'controls.njk' %}<button data-intro-replay>▷　비행 다시 보기</button></div>
 </section>
 <h2 class="rule">최근 기록<i></i><a href="/archive/">전체 기록　→</a></h2>
 <div class="recent atlas-recent-grid">{% for item in collections.posts | take(3) %}

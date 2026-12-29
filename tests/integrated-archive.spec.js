@@ -30,16 +30,16 @@ test("orbital entry is optional, session-scoped and absent from direct posts", a
   const intro = page.locator("[data-launch-intro]");
   await expect(intro).toHaveClass(/is-visible/);
   await expect(intro).toHaveClass(/is-playing/);
-  await expect(page.getByRole("button", { name: /ENTER ATLAS/ })).toBeVisible();
-  await expect(page.locator(".launch-ship-image")).toHaveAttribute("src", /atlas-ship/);
-  await expect(page.locator(".launch-crystal")).toHaveAttribute("src", /atlas-crystal/);
-  const animations = await page.evaluate(() => [
-    getComputedStyle(document.querySelector(".launch-ship-image")).animationName,
-    getComputedStyle(document.querySelector(".launch-crystal")).animationName,
-    getComputedStyle(document.querySelector(".launch-pulse")).animationName,
-  ]);
-  expect(animations.every((name) => name && name !== "none")).toBeTruthy();
-  expect(new Set(animations).size).toBe(3);
+  await expect(intro.getByRole("button", {name:/Skip/})).toBeVisible();
+  const frame = () => intro.locator("canvas").evaluate(el => {
+    const pixels = el.getContext("2d").getImageData(0,0,el.width,el.height).data;
+    let light = 0;
+    for(let i=3;i<pixels.length;i+=64) light+=pixels[i];
+    return light;
+  });
+  await expect.poll(frame).toBeGreaterThan(0);
+  const initial = await frame();
+  await expect.poll(frame).not.toBe(initial);
   await expect(intro).toHaveAttribute("data-intro-flight-ms", "2800");
   await expect(intro).toHaveAttribute("data-intro-exit-ms", "400");
   await page.screenshot({
@@ -52,16 +52,16 @@ test("orbital entry is optional, session-scoped and absent from direct posts", a
   await page.reload();
   await expect(intro).not.toHaveClass(/is-visible/);
   await expect(page.locator("body")).not.toHaveClass(/atlas-intro-arrived/);
-  await page.getByRole("button", { name: "인트로 다시 보기" }).click();
+  await page.locator(".scene.ready").press("r");
   await expect(intro).toHaveClass(/is-visible/);
   await page.getByRole("button", { name: /Skip/ }).click();
   await expect(intro).not.toHaveClass(/is-visible/);
   await expect(page.locator("body")).not.toHaveClass(/atlas-intro-arrived/);
-  await page.getByRole("button", { name: "인트로 다시 보기" }).click();
+  await page.locator(".scene.ready").press("r");
   await expect(intro).toHaveClass(/is-visible/);
   await page.keyboard.press("Enter");
   await expect(intro).not.toHaveClass(/is-visible/, { timeout: 1000 });
-  await expect(page.locator("body")).toHaveClass(/atlas-intro-arrived/);
+  await expect(page.locator(".scene.ready")).toBeVisible();
   await page.goto("/posts/bomblab-gdb-binary-patch/");
   await expect(page.locator("[data-launch-intro]")).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveClass(/atlas-intro-arrived/);
@@ -82,27 +82,33 @@ test("orbital entry completes in about 3.2 seconds from flight start", async ({ 
 });
 
 test("delayed or failed intro images never cut off or block the home", async ({ page }) => {
-  await page.route("**/atlas-ship-v20261125.webp", async (route) => {
+  let delayed=false, failed=false;
+  await page.route("**/dust.webp", async (route) => {
+    delayed=true;
     await new Promise((resolve) => setTimeout(resolve, 700));
     await route.continue();
   });
   await page.goto("/?intro=1", { waitUntil: "domcontentloaded" });
   const intro = page.locator("[data-launch-intro]");
   await expect(intro).toHaveClass(/is-visible/);
-  await expect(intro).not.toHaveClass(/is-playing/);
+  await expect.poll(()=>delayed).toBe(true);
   await expect(intro).toHaveClass(/is-playing/, { timeout: 2500 });
   await page.getByRole("button", { name: /Skip/ }).click();
   await expect(intro).not.toHaveClass(/is-visible/);
   await expect(page.locator("body")).not.toHaveClass(/intro-open|atlas-intro-arrived/);
 
-  await page.unroute("**/atlas-ship-v20261125.webp");
-  await page.route("**/atlas-crystal-v20261125.webp", (route) => route.abort());
+  await page.unroute("**/dust.webp");
+  await page.route("**/world6.webp", (route) => {failed=true;return route.abort()});
   await page.goto("/?intro=1", { waitUntil: "domcontentloaded" });
   await expect(intro).toHaveClass(/is-playing/, { timeout: 2500 });
   await page.keyboard.press("Escape");
   await expect(intro).not.toHaveClass(/is-visible/);
   await expect(page.locator("body")).not.toHaveClass(/intro-open|atlas-intro-arrived/);
+  await expect.poll(()=>failed).toBe(true);
   await expect(page.locator(".atlas-greeting")).toBeVisible();
+  await expect(page.locator(".scene.ready .planet")).toHaveCount(6);
+  await page.locator(".planet").first().press("Enter");
+  await expect(page).toHaveURL(/categories\//);
 });
 
 test("ordinary navigation is immediate and content is never reveal-gated", async ({ page }) => {
@@ -208,11 +214,11 @@ test("Space Grotesk and Pretendard load and use the requested roles", async ({ p
   }
 });
 
-test("About uses the approved transparent planet without a background plate", async ({ page, request }) => {
+test("About uses the transparent ringed planet without a background plate", async ({ page, request }) => {
   await page.goto("/about/");
   const planet = page.locator(".about-planet");
-  await expect(planet).toHaveAttribute("src", "/assets/images/atlas/atlas-about-planet-approved-v20261125.png");
-  await expect.poll(() => planet.evaluate((image) => [image.complete, image.naturalWidth, image.naturalHeight])).toEqual([true, 1521, 1034]);
+  await expect(planet).toHaveAttribute("src", "/assets/ring.webp");
+  await expect.poll(() => planet.evaluate((image) => [image.complete, image.naturalWidth, image.naturalHeight])).toEqual([true, 1000, 600]);
   await expect(page.locator(".about-helmet")).toHaveCount(0);
   await expect(page.locator(".about-orbit > span, .about-orbit .nav-icon")).toHaveCount(0);
   const cornerAlpha = await planet.evaluate((image) => {
@@ -222,38 +228,28 @@ test("About uses the approved transparent planet without a background plate", as
     return canvas.getContext("2d").getImageData(0, 0, 1, 1).data[3];
   });
   expect(cornerAlpha).toBeLessThan(8);
-  const response = await request.get("/assets/images/atlas/atlas-about-planet-approved-v20261125.png");
+  const response = await request.get("/assets/ring.webp");
   expect(response.status()).toBe(200);
-  expect(response.headers()["content-type"]).toContain("image/png");
+  expect(response.headers()["content-type"]).toContain("image/webp");
 });
 
-test("desktop and mobile navigation use the four decorative glass image assets", async ({ page }) => {
-  const expected = [
-    "/assets/images/atlas/atlas-nav-home-planet-v20261125.webp",
-    "/assets/images/atlas/atlas-nav-categories-v20261125.webp",
-    "/assets/images/atlas/atlas-nav-archive-v20261125.webp",
-    "/assets/images/atlas/atlas-nav-about-v20261125.webp",
-  ];
-  const routes = [["/", "/"], ["/categories/", "/categories/"], ["/archive/", "/archive/"], ["/about/", "/about/"]];
-  for (const [url, current] of routes) {
-    await page.goto(url);
-    const icons = page.locator(".desktop-nav .nav-icon");
-    await expect(icons).toHaveCount(4);
-    expect(await icons.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("src")))).toEqual(expected);
-    expect(await icons.evaluateAll((nodes) => nodes.every((node) => node.alt === "" && node.getAttribute("aria-hidden") === "true"))).toBe(true);
-    await expect.poll(() => icons.evaluateAll((nodes) => nodes.map((node) => [node.complete, node.naturalWidth, node.naturalHeight]))).toEqual(expected.map(() => [true, 320, 320]));
-    await expect(page.locator(`.desktop-nav a[href="${current}"]`)).toHaveAttribute("aria-current", "page");
+test("desktop and mobile navigation highlight exactly one of the four destinations", async ({page})=>{
+  const urls=["/","/categories/","/archive/","/about/"];
+  for(const width of [1440,390]){
+    await page.setViewportSize({width,height:900});
+    for(const url of urls){
+      await page.goto(url);
+      if(width===390) await page.locator("[data-mobile-menu] summary").click();
+      const nav=page.locator(width===390?".mobile-menu-panel nav":".desktop-nav");
+      await expect(nav).toBeVisible();
+      await expect(nav.locator("a")).toHaveText(["Home","Categories","Archive","About"]);
+      expect(await nav.locator("a").evaluateAll(nodes=>nodes.map(a=>a.pathname))).toEqual(urls);
+      await expect(nav.locator('[aria-current="page"]')).toHaveAttribute("href",url);
+    }
   }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/about/");
-  await page.locator("[data-mobile-menu] summary").click();
-  const mobileIcons = page.locator(".mobile-menu-panel .nav-icon");
-  await expect(mobileIcons).toHaveCount(4);
-  expect(await mobileIcons.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("src")))).toEqual(expected);
-  await expect(page.locator('.mobile-menu-panel a[href="/about/"]')).toHaveAttribute("aria-current", "page");
 });
 
-test("approved dark, light and responsive compositions stay stable", async ({ page }) => {
+test("responsive composition in both themes", async ({page})=>{
   test.setTimeout(90_000);
   const captures = [
     ["home-dark-1440x1000", 1440, 1000, "dark", "/"],
@@ -287,26 +283,26 @@ test("approved dark, light and responsive compositions stay stable", async ({ pa
     if (url === "/" && width >= 1280) {
       await expect(page.locator(".desktop-nav")).toBeVisible();
       await expect(page.locator(".atlas-destination")).toHaveCount(6);
-      await expect(page.locator(".atlas-core img")).toBeVisible();
+      await expect(page.locator(".solar .scene.ready canvas")).toBeVisible();
       const stageHeight = await page.locator(".atlas-stage").evaluate((node) => node.getBoundingClientRect().height);
-      expect(stageHeight).toBeGreaterThanOrEqual(600);
+      expect(stageHeight).toBe(Math.min(720,Math.max(536,height-336)));
       expect(stageHeight).toBeLessThanOrEqual(720);
     }
     if (url === "/" && width <= 390) {
-      await expect(page.locator(".atlas-mobile-routes a")).toHaveCount(6);
-      await expect(page.locator(".atlas-mobile-routes")).toBeVisible();
+      await expect(page.locator(".solar .planet")).toHaveCount(6);
+      await expect(page.locator(".solar .scene.ready")).toBeVisible();
     }
     if (theme === "light") {
       expect(await page.evaluate(() => {
         const style = getComputedStyle(document.documentElement);
         return Object.fromEntries(["--bg", "--surface", "--text", "--muted", "--accent", "--line"].map((name) => [name, style.getPropertyValue(name).trim()]));
       })).toEqual({
-        "--bg": "#e8e1ef",
-        "--surface": "#f0eaf5",
-        "--text": "#342c40",
-        "--muted": "#6c617a",
-        "--accent": "#76568f",
-        "--line": "#c8bdd6",
+        "--bg": "#e7e3f9",
+        "--surface": "#f0ebfb",
+        "--text": "#181448",
+        "--muted": "#322657",
+        "--accent": "#522698",
+        "--line": "#8265bbad",
       });
     }
     await page.screenshot({
@@ -321,20 +317,26 @@ test("atlas objects, archive controls and object selection work", async ({ page 
   await page.goto("/");
   const objects = page.locator(".atlas-destination");
   await expect(objects).toHaveCount(6);
-  await expect(page.locator('.atlas-destination img[src*="/assets/images/atlas/"]')).toHaveCount(6);
-  if (testInfo.project.name === "desktop") {
-    const firstRoute = page.locator('[data-orbit="development"]');
-    await objects.first().hover();
-    await expect(firstRoute).toHaveClass(/is-active/);
-    await objects.first().focus();
-    await expect(firstRoute).toHaveClass(/is-active/);
-  } else {
-    await expect(page.locator(".atlas-mobile-routes a")).toHaveCount(6);
-    await expect(page.locator('.atlas-mobile-routes img[src*="/assets/images/atlas/"]')).toHaveCount(6);
+  await page.locator(".scene.ready").press("Space");
+  await expect(page.locator(".tools,.flight")).toHaveCount(0);
+  for(const item of await objects.all()){
+    await expect(item).toBeVisible();
+    await expect(item).toHaveAttribute("data-preview",/^\d+개의 기록/);
+    await expect(item).toHaveAttribute("href",/^\/categories\/[-a-z]+\/$/);
   }
-
+  if (testInfo.project.name === "desktop") {
+    await objects.first().hover();
+    await expect(objects.first()).toHaveClass(/hot/);
+    await page.mouse.move(0,0);
+    await objects.first().focus();
+    await expect(objects.first()).toHaveClass(/hot/);
+  } else {
+    const href=await objects.first().getAttribute("href");
+    await objects.first().tap();
+    await expect(page).toHaveURL(href);
+  }
   await page.goto("/categories/");
-  const cards = page.locator(".topic-directory > li > a");
+  const cards = page.locator('.topic-directory a:not([href="/categories/"])');
   await expect(cards).toHaveCount(6);
   await expect(cards).toContainText([
     "개발", "CTF/Wargame", "Bug Bounty", "블로그/기술문서", "논문/컨퍼런스", "공모전/자격증",
@@ -363,7 +365,7 @@ test("post rail keeps TOC, chronology, related records and archive access availa
   const order = await rail.locator(":scope > *").evaluateAll((nodes) =>
     nodes.map((node) => node.className),
   );
-  expect(order.slice(0, 4).join(" ")).toMatch(/toc-panel.*record-navigation.*related-posts.*article-rail-link/);
+  expect(order.slice(0, 5).join(" ")).toMatch(/map.*toc-panel.*record-navigation.*related-posts.*article-rail-link/);
   const toc = page.locator(".toc-scroll");
   await expect(toc.locator("a")).not.toHaveCount(0);
   expect(await toc.evaluate((node) => getComputedStyle(node).overflowY)).toBe("auto");

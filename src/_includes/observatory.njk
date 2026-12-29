@@ -10,9 +10,8 @@
 {% endfor %}
 </nav></div>
 <div class="scope">
-<div class="scene" tabindex="0" aria-label="천구 · 방향키로 회전, ± 확대 축소, 0 초기화"><canvas></canvas></div>
-{% include 'controls.njk' %}
-<div class="transport"><select id="year" aria-label="연도"></select><button id="play">▷　성장 과정 재생</button><span id="stamp">☞　드래그하여 회전</span><button id="restart" hidden>↺</button><button id="stop" hidden>종료</button></div>
+<div class="scene" tabindex="0" aria-label="천구 · 방향키로 회전, ± 확대 축소, 0 초기화, 스페이스바 회전 정지 및 재개"><canvas></canvas></div>
+<div class="transport"><select id="year" aria-label="연도"></select><button id="play">▷　성장 과정 재생</button><span id="stamp"></span><button id="restart" hidden>↺</button><button id="stop" hidden>종료</button></div>
 </div>
 <aside id="preview" aria-live="polite"><h2>선택한 기록</h2>별을 선택하면 기록을 미리 볼 수 있습니다.</aside>
 </section>
