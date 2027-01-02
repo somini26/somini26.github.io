@@ -1097,29 +1097,65 @@ b {
   font-size: 2.23em;
   margin-top: 0;
 }
-.bio p,
-.bio details {
-  max-width: 67%;
-  line-height: 1.65;
-  font-size: 1.1em;
+.bio > p, .bio-more {
+  max-width: min(63%, 34em);
+  line-height: 1.8;
+  text-wrap: pretty;
 }
-.bio details {
-  font-size: 0.85em;
-  margin-top: 9px;
+.bio-more {
+  margin-top: 16px;
+  font-size: 0.95em;
 }
-.bio details p {
-  max-width: 100%;
+.bio-more summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  padding: 5px 0;
+  color: var(--accent);
+  border-radius: 4px;
 }
+.bio-more summary::-webkit-details-marker { display: none; }
+.bio-more summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.bio-more[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.bio-notes {
+  margin-top: 12px;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+}
+.bio-notes p + p { margin-top: 16px; }
+.bio-notes a {
+  display: inline-block;
+  margin-top: 18px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--line);
+}
+.bio-notes a:hover { text-decoration-color: currentColor; }
 .interests {
   display: flex;
-  gap: 2.6%;
+  gap: 10px 24px;
   flex-wrap: wrap;
 }
-.interests span {
-  border: 1px solid var(--line);
-  border-radius: 40px;
-  padding: 0.54em 1.4em;
-  background: var(--wash);
+.interests a {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.interests a::after {
+  content: "↗";
+  margin-left: 8px;
+  color: var(--accent);
 }
 #calendar {
   display: grid;
@@ -1423,9 +1459,6 @@ b {
     gap: 8px;
     padding: 9px;
   }
-  .interests span {
-    padding: 0.5em 0.9em;
-  }
   .bio h2:first-of-type {
     font-size: 1.8em;
   }
@@ -1644,13 +1677,17 @@ b {
   }
   .bio > img {
     width: 27%;
-    top: 13%;
+    top: 64px;
   }
-  .bio p {
+  .bio > p {
+    max-width: 71%;
     font-size: 16px;
   }
+  .bio-more { max-width: 34em; }
+  .bio-notes { padding-left: 12px; }
   .interests {
-    gap: 7px;
+    gap: 8px 16px;
+    font-size: 15px;
   }
   #calendar {
     gap: 2px;
@@ -1900,9 +1937,6 @@ b {
 @media (min-width: 901px) {
   .bio {
     padding-left: 1.4vw;
-  }
-  .interests span {
-    font-size: 1.12em;
   }
   .recent strong {
     min-height: 0;
@@ -2236,13 +2270,6 @@ html:not(.has-js) .observatory {
 }
 .bio h2:first-of-type {
   font-size: clamp(23px, 2.15vw, 34px);
-}
-.bio > p {
-  font-size: 1em;
-  line-height: 1.78;
-}
-.bio details summary {
-  color: var(--accent);
 }
 #calendar {
   grid-template-rows: 26px repeat(7, auto);

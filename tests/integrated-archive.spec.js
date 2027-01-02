@@ -398,9 +398,13 @@ test("profile, dynamic counts and all category routes remain intact", async ({ p
   await expect(page.locator('.profile-card img[src="/assets/images/profile-hachiware-about.jpg"]')).toHaveAttribute(
     "alt", "컴퓨터 앞에 앉아 커피를 마시는 파란 귀의 하치와레 캐릭터",
   );
-  await expect(page.locator(".about-content section").first()).toContainText(
-    "시스템 해킹과 리버스 엔지니어링, CTF/Wargame도 여러 관심 분야 가운데 하나입니다.",
-  );
+  const more = page.locator(".about-content details");
+  const reflection = more.locator('a[href="/posts/my-values-and-next-seven-months/"]');
+  await expect(reflection).toBeHidden();
+  await more.locator("summary").click();
+  await expect(reflection).toBeVisible();
+  await expect(more).toContainText("컴퓨터공학");
+  await expect(page.locator(".interests a")).toHaveCount(3);
   await expect(page.getByRole("link", { name: /amder1144@gmail.com/ })).toHaveAttribute("href", "mailto:amder1144@gmail.com");
   const posts = await (await request.get("/search.json")).json();
   expect(posts.length).toBeGreaterThan(0);
