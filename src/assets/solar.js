@@ -382,7 +382,6 @@ export function solar(box) {
       pending > 0,
     hover(x, y) {
       hover = find(x, y);
-      box.style.cursor = hover >= 0 ? "pointer" : "";
       pending = 2;
     },
     click(x, y, e) {

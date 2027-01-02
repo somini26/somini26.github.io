@@ -418,20 +418,25 @@ b {
   touch-action: none;
   overflow: hidden;
 }
+.scene:active {
+  cursor: grabbing;
+}
 @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
   html,
-  .scene {
+  .scene,
+  .scene:active,
+  .scene button,
+  .locate,
+  a[href^="/categories/"],
+  .category-shortcuts a {
     cursor: url("/assets/cursor-ship.svg") 1 1, auto;
   }
   :where(.article-prose, input, textarea, [contenteditable]) {
     cursor: auto;
   }
-  a[href] {
+  :where(a[href]) {
     cursor: pointer;
   }
-}
-.scene:active {
-  cursor: grabbing;
 }
 .scene canvas {
   pointer-events: none;
