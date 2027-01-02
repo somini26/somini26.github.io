@@ -422,20 +422,17 @@ b {
   cursor: grabbing;
 }
 @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
-  html,
-  .scene,
-  .scene:active,
-  .scene button,
-  .locate,
-  a[href^="/categories/"],
-  .category-shortcuts a {
-    cursor: url("/assets/cursor-ship.svg") 1 1, auto;
+  html {
+    --site-cursor: url("/assets/cursor-ship.svg") 1 1, auto;
   }
-  :where(.article-prose, input, textarea, [contenteditable]) {
-    cursor: auto;
+  html.selecting-text {
+    --site-cursor: text;
   }
-  :where(a[href]) {
-    cursor: pointer;
+  html, a[href], button, summary, select, label, .scene, .scene:active {
+    cursor: var(--site-cursor);
+  }
+  .global-search, input[type="search"] {
+    cursor: text;
   }
 }
 .scene canvas {

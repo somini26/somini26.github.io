@@ -13,6 +13,33 @@ test.beforeEach(async ({ page }) => {
   });
 });
 test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]));
+test("우주선은 검색과 글 선택 중에만 텍스트 커서로 바뀐다", async ({ page, isMobile }) => {
+  await page.goto("/archive/");
+  const ship = /cursor-ship\.svg/;
+  if (isMobile) {
+    await expect(page.locator("#sort-toggle")).not.toHaveCSS("cursor", ship);
+    return;
+  }
+  for (const selector of [".desktop-nav a", ".theme-toggle", "#sort-toggle", "#category-filter", ".row h3"]) {
+    await expect(page.locator(selector).first()).toHaveCSS("cursor", ship);
+  }
+  for (const selector of ["#search", "#global-search"]) {
+    await expect(page.locator(selector)).toHaveCSS("cursor", "text");
+  }
+  await page.goto("/eip/2/");
+  const line = page.locator(".article-prose p").first();
+  await line.scrollIntoViewIfNeeded();
+  await expect(line).toHaveCSS("cursor", ship);
+  const box = await line.boundingBox();
+  await page.mouse.move(box.x + 2, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 90, box.y + 10, { steps: 8 });
+  await expect(line).toHaveCSS("cursor", "text");
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.getSelection().toString())).not.toBe("");
+  await expect(line).toHaveCSS("cursor", ship);
+});
+
 test("첫 비행과 재생 및 건너뛰기", async ({ page: p }) => {
   await p.goto("/");
   const intro = p.locator(".intro");

@@ -2,6 +2,26 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
+// A highlighted passage can outlive the drag. Restore the ship on release.
+function showSelectionCursor() {
+  document.documentElement.classList.toggle(
+    "selecting-text",
+    document.getSelection()?.type === "Range",
+  );
+}
+function endSelectionDrag() {
+  document.removeEventListener("selectionchange", showSelectionCursor);
+  document.documentElement.classList.remove("selecting-text");
+}
+document.addEventListener("pointerdown", (event) => {
+  if (event.pointerType !== "mouse" || event.button !== 0) return;
+  if (event.target.closest(".scene, input, button, select, summary")) return;
+  document.addEventListener("selectionchange", showSelectionCursor);
+}, true);
+for (const event of ["pointerup", "pointercancel", "blur", "pagehide"]) {
+  window.addEventListener(event, endSelectionDrag);
+}
+
 const themeButtons = $$(".theme-toggle");
 themeButtons.forEach((button) => (button.hidden = false));
 function updateThemeControls() {
