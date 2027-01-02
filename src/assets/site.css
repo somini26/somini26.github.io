@@ -418,6 +418,18 @@ b {
   touch-action: none;
   overflow: hidden;
 }
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  html,
+  .scene {
+    cursor: url("/assets/cursor-ship.svg") 1 1, auto;
+  }
+  :where(.article-prose, input, textarea, [contenteditable]) {
+    cursor: auto;
+  }
+  a[href] {
+    cursor: pointer;
+  }
+}
 .scene:active {
   cursor: grabbing;
 }
