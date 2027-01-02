@@ -424,11 +424,12 @@ test("versioned icon, manifest and Open Graph metadata are unique and reachable"
     for (const property of ["og:title", "og:description", "og:image"])
       await expect(page.locator(`meta[property="${property}"]`)).toHaveCount(1);
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
-      "content", "https://somini26.github.io/assets/images/social-orbital-atlas-v20261125.png",
+      "content", "https://somini26.github.io/assets/images/social-solar-v20270102.png",
     );
     await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
-      "content", "https://somini26.github.io/assets/images/social-orbital-atlas-v20261125.png",
+      "content", "https://somini26.github.io/assets/images/social-solar-v20270102.png",
     );
+    if (url === "/") await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", "CTF 풀이와 논문을 읽으며 든 생각, 가끔은 제 이야기도 남깁니다.");
     expect(await page.content()).not.toContain("social-orbit-v2-20261125.png");
   }
   await page.goto("/posts/github-pages-blog/");
@@ -440,7 +441,7 @@ test("versioned icon, manifest and Open Graph metadata are unique and reachable"
     "/assets/icons/atlas-planet-ring-16-v20261125.png",
     "/assets/icons/atlas-planet-ring-32-v20261125.png",
     "/assets/icons/atlas-planet-ring-180-v20261125.png",
-    "/assets/images/social-orbital-atlas-v20261125.png",
+    "/assets/images/social-solar-v20270102.png",
     "/site-atlas-v20261125.webmanifest",
   ]) {
     const response = await request.get(asset);

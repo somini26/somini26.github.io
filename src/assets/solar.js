@@ -339,7 +339,7 @@ function mobileFlyby(c, w, h, time) {
   c.restore();
 }
 
-export function solar(box) {
+export function solar(box, { bodyScale = 1 } = {}) {
   loadTextures();
   const touchScreen = matchMedia("(pointer: coarse)");
   const labels = [...box.querySelectorAll("a")];
@@ -474,7 +474,7 @@ export function solar(box) {
             c,
             p.x,
             p.y,
-            Math.max(0.55, k),
+            Math.max(0.55, k) * bodyScale,
             -0.26 * cos(1.65 - s.time * 0.000096 + s.yaw),
           );
         else if (p.i === 7) {
@@ -498,12 +498,13 @@ export function solar(box) {
             p.i,
             p.x,
             p.y,
-            p.r,
+            p.r * bodyScale,
             s.time * (p.i === 6 ? 0.00031 : 0.00012 * (p.i + 1)),
             light,
           );
       }
       if (mobile) mobileFlyby(c, w, h, s.time);
+      if (!labels.length) return;
       const used = [];
       for (const [i, p] of points.entries()) {
         const a = labels[i],

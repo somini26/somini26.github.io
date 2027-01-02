@@ -243,7 +243,7 @@ if (fs.existsSync(sample)) {
   );
   assert(document.querySelector('.record-navigation[aria-label="글 탐색"]'));
 }
-assert(fs.existsSync(`${root}/assets/images/social-orbital-atlas-v20261125.png`));
+assert(fs.existsSync(`${root}/assets/images/social-solar-v20270102.png`));
 assert(fs.existsSync(`${root}/assets/icons/atlas-planet-ring-v20261125.svg`));
 for (const size of [16, 32, 180, 192, 512])
   assert(fs.existsSync(`${root}/assets/icons/atlas-planet-ring-${size}-v20261125.png`));
