@@ -141,14 +141,28 @@ test("별 선택, 글 읽기, 돌아오기, 묶음 펼치기", async ({
   await p.emulateMedia({ reducedMotion: "reduce" });
   await p.goto("/");
   await p.locator(".ready").waitFor();
-  await p.locator('[href="/categories/blog-docs/"].planet').click();
+  // Orbiting targets never settle for locator.click/tap's stability check.
+  async function hitMovingTarget(target) {
+    await expect(target).toBeVisible();
+    let center;
+    await expect.poll(async () => {
+      center = await target.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+        return node.contains(document.elementFromPoint(x, y)) ? [x, y] : null;
+      });
+      return center;
+    }).not.toBeNull();
+    if (isMobile) await p.touchscreen.tap(...center);
+    else await p.mouse.click(...center);
+  }
+  await hitMovingTarget(p.locator('[href="/categories/blog-docs/"].planet'));
   await expect(p.locator("#count")).toContainText("블로그/기술문서");
   await expect(p.locator(".row")).toHaveCount(
     data().filter((x) => x.categories.includes("블로그/기술문서")).length,
   );
   const star = p.locator(".star:visible").first();
-  if (isMobile) await star.tap();
-  else await star.click();
+  await hitMovingTarget(star);
   await expect(p.locator(".read")).toBeVisible();
   await sleep(p, 160);
   const url = p.url(),
@@ -166,9 +180,10 @@ test("별 선택, 글 읽기, 돌아오기, 묶음 펼치기", async ({
   const cluster = p.locator(".cluster:visible").first();
   {
     await expect(cluster).toBeVisible();
-    await cluster.click();
+    await hitMovingTarget(cluster);
     await expect(p.locator(".cluster").filter({ hasText: "−" })).toBeVisible();
-    await p.locator(".cluster").filter({ hasText: "−" }).click();
+    await hitMovingTarget(p.locator(".cluster").filter({ hasText: "−" }));
+    await expect(p.locator(".cluster[aria-expanded=true]")).toHaveCount(0);
   }
 });
 test("아카이브 번호와 조합 검색, 달력 날짜, 본문 탐색", async ({
