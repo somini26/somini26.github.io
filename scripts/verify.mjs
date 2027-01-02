@@ -1,3 +1,4 @@
+import { previousCards } from "./share-paths.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
@@ -243,7 +244,10 @@ if (fs.existsSync(sample)) {
   );
   assert(document.querySelector('.record-navigation[aria-label="글 탐색"]'));
 }
-assert(fs.existsSync(`${root}/assets/images/social-solar-v20270102.png`));
+const { socialImage } = JSON.parse(fs.readFileSync("src/_data/site.json", "utf8"));
+const currentCard = fs.readFileSync(path.join(root, socialImage));
+for (const name of previousCards)
+  assert(fs.readFileSync(path.join(root, "assets/images", name)).equals(currentCard), name + " is stale");
 assert(fs.existsSync(`${root}/assets/icons/atlas-planet-ring-v20261125.svg`));
 for (const size of [16, 32, 180, 192, 512])
   assert(fs.existsSync(`${root}/assets/icons/atlas-planet-ring-${size}-v20261125.png`));

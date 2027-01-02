@@ -1,3 +1,4 @@
+import { previousCards } from "./share-paths.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
@@ -34,7 +35,10 @@ try {
     scene.paint(canvas.getContext("2d"), canvas.width, canvas.height,
       { zoom: 0.98, time: 0, pitch: 0.315, yaw: 0 }, false);
   });
-  await page.screenshot({ path: path.join("src", site.socialImage) });
+  const output = path.join("src", site.socialImage);
+  await page.screenshot({ path: output });
+  for (const name of previousCards)
+    fs.copyFileSync(output, path.join(path.dirname(output), name));
 } finally {
   await browser.close();
 }
